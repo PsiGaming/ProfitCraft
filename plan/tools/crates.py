@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Writes Sources/Crates.lua: the bundles each Waylaid Crate can be filled with.
+
+Source: Forever's game data as exported by wago.tools (product "wowf"). A crate is an item named "Waylaid Crate: ...";
+its "Use:" spell (ItemXItemEffect -> ItemEffect -> Spell) describes the bundles, one per line ("- $M3 Silk Cloth"),
+where $M<n> is the amount: the base points of the spell's effect n (SpellEffect, EffectIndex n - 1). Each name is
+looked up in ItemSparse; when several items share it, the one some spell uses as a reagent (SpellReagents) counts
+(Dark Iron Ore: the mined ore, not an older item of that name), and it must come down to exactly one item.
+A few bundles also have their own "Stock Crate" spell whose reagents are the material and the crate (SpellReagents);
+where one exists its amount counts, since that is what the game takes (Journeyman Textiles: 40 Wool Cloth there,
+20 in the description).
+
+Run after a Forever patch (from the addon folder):
+    python3 -I plan/tools/crates.py            # newest wowf build on wago.tools
+    python3 -I plan/tools/crates.py 1.60.1.71139
+The downloads go to a fresh temp folder and are only parsed as CSV.
+"""
+import csv
+import io
+import json
+import pathlib
+import re
+import sys
+import tempfile
+import urllib.request
+
+HEADERS = {"User-Agent": "Mozilla/5.0"}
+OUT = pathlib.Path(__file__).resolve().parents[2] / "Sources" / "Crates.lua"
+CRATE_PREFIX = "Waylaid Crate: "
+BUNDLE_LINE = re.compile(r"^- \$[Mm](\d+) (.+?)(?:\|r)?$")
+
+
+def fetch(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=120) as response:
+        return response.read()
+
+
+def latest_build():
+    return json.loads(fetch("https://wago.tools/api/builds"))["wowf"][0]["version"]
+
+
+def table(folder, name, build):
+    path = pathlib.Path(folder) / f"{name}.csv"
+    path.write_bytes(fetch(f"https://wago.tools/db2/{name}/csv?build={build}"))
+    return list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8"), newline="")))
+
+
+def main():
+    build = sys.argv[1] if len(sys.argv) > 1 else latest_build()
+    with tempfile.TemporaryDirectory() as folder:
+        items = table(folder, "ItemSparse", build)
+        item_effects = table(folder, "ItemXItemEffect", build)
+        effects = {r["ID"]: r for r in table(folder, "ItemEffect", build)}
+        spells = {r["ID"]: r["Description_lang"] for r in table(folder, "Spell", build)}
+        points = {}
+        for r in table(folder, "SpellEffect", build):
+            if r["DifficultyID"] == "0":
+                points[(r["SpellID"], int(r["EffectIndex"]))] = int(float(r["EffectBasePointsF"]))
+        reagent_rows = [
+            [(int(r[f"Reagent_{k}"]), int(r[f"ReagentCount_{k}"])) for k in range(8) if r[f"Reagent_{k}"] != "0"]
+            for r in table(folder, "SpellReagents", build)
+        ]
+
+    by_name = {}
+    for r in items:
+        by_name.setdefault(" ".join(r["Display_lang"].split()), []).append(int(r["ID"]))
+    used_as_reagent = {item_id for row in reagent_rows for item_id, _ in row}
+    spell_of_item = {r["ItemID"]: effects[r["ItemEffectID"]]["SpellID"] for r in item_effects if r["ItemEffectID"] in effects}
+    # (crate, material) -> amount, from the "Stock Crate" spells that take a crate and one material
+    stock = {}
+    for row in reagent_rows:
+        if len(row) == 2:
+            stock[(row[1][0], row[0][0])] = row[0][1]
+            stock[(row[0][0], row[1][0])] = row[1][1]
+
+    def resolve(name):
+        ids = by_name.get(name, [])
+        if len(ids) > 1:
+            ids = [i for i in ids if i in used_as_reagent]
+        return ids
+
+    crates = []
+    for r in items:
+        name = " ".join(r["Display_lang"].split())
+        if not name.startswith(CRATE_PREFIX):
+            continue
+        spell = spell_of_item.get(r["ID"])
+        if not spell:
+            sys.exit(f"{name}: no Use spell")
+        bundles = []
+        for line in spells.get(spell, "").replace("\r", "").split("\n"):
+            match = BUNDLE_LINE.match(line.strip())
+            if not match:
+                continue
+            ids = resolve(match.group(2))
+            if len(ids) != 1:
+                sys.exit(f"{name}: can't resolve {line.strip()!r} (items {ids})")
+            described = points.get((spell, int(match.group(1)) - 1))
+            amount = stock.get((int(r["ID"]), ids[0]), described)
+            if not amount:
+                sys.exit(f"{name}: no amount for {line.strip()!r}")
+            if described != amount:
+                print(f"{name}: {match.group(2)} {amount} (Stock Crate spell), description says {described}")
+            bundles.append((ids[0], amount, match.group(2)))
+        if not bundles:
+            sys.exit(f"{name}: no bundles in spell {spell}")
+        crates.append((int(r["ID"]), name, bundles))
+    crates.sort()
+
+    lines = [
+        "-- ProfitCraft: the bundles each Waylaid Crate can be filled with (one of them fills it).",
+        "-- GENERATED by plan/tools/crates.py; don't edit by hand, run the script again after a Forever patch.",
+        f"-- Source: Forever's game data (wago.tools, product wowf, build {build}): each crate's Use spell.",
+        "",
+        "local _, PC = ...",
+        "",
+        "-- crate item ID -> { { item ID, amount }, ... } in the order the crate's tooltip lists them",
+        "PC.CRATES = {",
+    ]
+    for crate_id, name, bundles in crates:
+        lines.append(f"  [{crate_id}] = {{ -- {name}")
+        lines += [f"    {{ {item_id}, {amount} }}, -- {item}" for item_id, amount, item in bundles]
+        lines.append("  },")
+    lines += ["}", ""]
+    OUT.write_text("\n".join(lines), encoding="utf-8")
+    print(f"{OUT}: {len(crates)} crates from build {build}")
+
+
+if __name__ == "__main__":
+    main()

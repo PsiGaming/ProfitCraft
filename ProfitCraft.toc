@@ -2,7 +2,7 @@
 ## Title: ProfitCraft
 ## Notes: Ranks your crafting recipes by profit, finds Auction House listings below vendor price, and estimates disenchant values. Auctionator optional.
 ## Author: Psipherious
-## Version: 0.4.0-beta.10
+## Version: 0.4.0-beta.11
 ## SavedVariables: ProfitCraftDB
 ## OptionalDeps: Auctionator
 
@@ -10,6 +10,7 @@ Core.lua
 Data.lua
 Sources/Auctionator.lua
 Sources/NoVendorValue.lua
+Sources/Crates.lua
 Sources/ItemData.lua
 Prices.lua
 Scan.lua
@@ -24,6 +25,7 @@ UI/Panel.lua
 UI/Details.lua
 UI/Tooltip.lua
 UI/RecipeTooltip.lua
+UI/CrateTooltip.lua
 UI/Bags.lua
 UI/BagSpace.lua
 UI/MoneyWindow.lua

@@ -4,6 +4,14 @@ What was done and when, newest first. `FEATURES.md` describes what ProfitCraft d
 
 All releases are GitHub pre-releases at github.com/PsiGaming/ProfitCraft. Version names: `0.1-alpha.0` style until `0.3-beta.0`; three numbers since 2026-11-19 (`0.3-beta.0` counts as 0.3.0). Zip names: `ProfitCraft-v<version>-forever.zip` up to `v0.2`, without the `v` from `0.3-beta.0` on.
 
+## 0.4.0-beta.11 (2026-11-29): Waylaid Crate tooltips
+- The author: ProfitCraft "has been working rather well". The `.toc` Notes line was already right (it says "Auctionator optional" since beta.9); BRIEF.md's open item about it was stale and is gone.
+- **Waylaid Crate tooltips** (the author: "one very very simple thing"): which bundle is cheapest to fill a crate with. Bundles from the game data (`Sources/Crates.lua`, `plan/tools/crates.py`, build 1.60.1.71139); crate materials now kept by scans and searches like recipe reagents. The author's background on crates, favor coins and writs is in FEATURES.md ("Crafting faction"); a fuller feature might be 0.5.
+- **Found in the author's saved data:** browse results price every unit at the cheapest listing (Silk Cloth: 19,256 units at 1s 95c), bypassing the crumb limit; with the Quick scan pressed often, the profit list mostly used the absolute cheapest listing. Not fixed yet (FEATURES.md "Discussed 2026-11-29").
+- **Discussed, not built** (FEATURES.md "Discussed 2026-11-29"): reagent price with dip protection (the author's 20%-below-median filter on a weighted average; real drops must come through), merchant prices per character (reputation discounts), a self-crafted reagents view (reverses the 2026-11-24 "Not doing" entry as an optional view), the gear sale-price rule (explained; the author to decide).
+- Also seen in the saved data: the realm name the game reports changed between 2026-11-20 and now (from a name to empty), so data saved before sits under an older ruleset key and isn't used. On Sale was off, so its history stopped on 2026-11-20 (as designed).
+- Tests: 520 checks + 18 without Auctionator (9 new: crate tooltips).
+
 ## 0.4.0-beta.10 (2026-11-27)
 - 2026-11-27: repository recreated with a clean history; version `0.4.0-beta.10` published (same addon as beta.9).
 
