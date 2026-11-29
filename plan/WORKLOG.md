@@ -4,6 +4,15 @@ What was done and when, newest first. `FEATURES.md` describes what ProfitCraft d
 
 All releases are GitHub pre-releases at github.com/PsiGaming/ProfitCraft. Version names: `0.1-alpha.0` style until `0.3-beta.0`; three numbers since 2026-11-19 (`0.3-beta.0` counts as 0.3.0). Zip names: `ProfitCraft-v<version>-forever.zip` up to `v0.2`, without the `v` from `0.3-beta.0` on.
 
+## 0.4.0-beta.12 (2026-11-29): low-price fixes, crate line moved
+- The author (beta.11, in game): the "Cheapest fill" line "looks great"; asked to move it right under the bundle list (no release just for this). Built with a line post-call on the Use line (DESIGN.md section 18); falls back to the bottom if the list isn't part of that line. Not yet seen in game.
+- **Low-price fixes** (the author's decisions, 2026-11-29; FEATURES.md "Prices", DESIGN.md section 19): browse results can only make a recipe look less profitable; reagent prices from readings (cheapest 5%, one per clock hour, 24 h) with the author's dip filter (more than 20% under the median left out), weighted by age (the author: recent ones heavier, several scans a day count if reasonably far apart: one per clock hour, half-life 6 h); the "cheapest quarter" rule for real drops (the author: try it as proposed); the crumb limit no longer for reagent costs (the author: if optimal).
+- **Two changes made while building, told to the author:** (1) the real-drop check uses the price where the cheapest quarter ends instead of its average: with the average, a deep dip filling the cheapest 5% (1s 25c against 2s) drags it 7.5% down and would count as a real drop. (2) A reagent's price is never below the latest reading: an average would make rises lag, and reagents would look cheaper than they can be bought.
+- On the author's data (Silk Cloth, 2026-11-29 full scan, 18,132 listed, cheapest 18 at 1s 35c): reading 2s 02c, old rule 2s.
+- README: the crate tooltips and the reagent price rules.
+- Tests: 533 checks + 22 without Auctionator (old reagent-cost checks updated to the new rule; new: readings, browse rule, crate line position).
+- The author on the open items (2026-11-29, after the build; they wait until after this release): self-crafted reagents from other professions too, but only what the character can actually make; Journeyman Textiles' Wool Cloth: the author doesn't know which amount is right (has seen crates with odd amounts), so 40 stays. Merchant prices and the gear rule re-explained; no decision yet.
+
 ## 0.4.0-beta.11 (2026-11-29): Waylaid Crate tooltips
 - The author: ProfitCraft "has been working rather well". The `.toc` Notes line was already right (it says "Auctionator optional" since beta.9); BRIEF.md's open item about it was stale and is gone.
 - **Waylaid Crate tooltips** (the author: "one very very simple thing"): which bundle is cheapest to fill a crate with. Bundles from the game data (`Sources/Crates.lua`, `plan/tools/crates.py`, build 1.60.1.71139); crate materials now kept by scans and searches like recipe reagents. The author's background on crates, favor coins and writs is in FEATURES.md ("Crafting faction"); a fuller feature might be 0.5.

@@ -3,8 +3,9 @@
 Read this first, then `plan/FEATURES.md` (what) and `plan/DESIGN.md` (how); `plan/WORKLOG.md` has what was done and when. Project-wide rules and Forever facts (`knowledge/forever-vs-vanilla.md`) live in the author's private notes outside this repo.
 
 ## Newest (2026-11-29)
-- **Latest release: `0.4.0-beta.11`** (2026-11-29): Waylaid Crate tooltips ("Cheapest fill", FEATURES.md "Tooltips", DESIGN.md section 18). Not yet seen in game; to check: Journeyman Textiles' Wool Cloth amount (20 or 40).
-- **Next: `0.4.0-beta.12`**, the low-price fixes, once the author decides. **Discussed, waiting for the author** (FEATURES.md "Discussed 2026-11-29"): browse-result fix (found in the author's data), reagent dip protection (open: weighting by age, the "cheapest quarter" rule for real drops), merchant prices per character, self-crafted reagents view (open: other professions' recipes), gear rule (build or drop). Crafting faction background: FEATURES.md "Later / maybe".
+- **Latest release: `0.4.0-beta.12`** (2026-11-29): the low-price fixes (browse results, reagent readings with dip protection; FEATURES.md "Prices", DESIGN.md section 19), "Cheapest fill" right under the crate's bundle list (section 18). Not yet seen in game: whether the crate line sits under the list (else it stays at the bottom), and how reagent prices behave after a few scans.
+- `0.4.0-beta.11` (2026-11-29): Waylaid Crate tooltips ("Cheapest fill", FEATURES.md "Tooltips", DESIGN.md section 18); the author: "looks great".
+- **Still waiting for the author** (FEATURES.md "Discussed 2026-11-29"): merchant prices per character, self-crafted reagents view (open: other professions' recipes), gear rule (build or drop). Crafting faction background: FEATURES.md "Later / maybe".
 
 ## Where things stand (2026-11-24)
 - ProfitCraft is public at github.com/PsiGaming/ProfitCraft (MIT). The author and friends install it via WowUp from GitHub pre-releases.

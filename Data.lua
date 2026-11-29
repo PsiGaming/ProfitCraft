@@ -100,6 +100,7 @@ PC:RegisterEvent("ADDON_LOADED", function(name)
   -- products of every recipe seen on the account, and the time of ProfitCraft's own last full scan.
   db.snapshot = type(db.snapshot) == "table" and db.snapshot or {}
   db.livePrices = type(db.livePrices) == "table" and db.livePrices or {}  -- from AH searches (Scan.lua, Scan:GetLive)
+  db.readings = type(db.readings) == "table" and db.readings or {}  -- reagent price readings (Prices.lua)
   db.recipeItems = type(db.recipeItems) == "table" and db.recipeItems or {}
   db.recipeOfItem = type(db.recipeOfItem) == "table" and db.recipeOfItem or {}  -- recipe item ID -> recipe it teaches
   -- RapidFire (UI/Rapid.lua), account-wide: watch list { itemID, max (copper per unit), on }, the money to keep,

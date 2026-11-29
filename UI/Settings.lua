@@ -63,9 +63,11 @@ local OPTIONS = {
       .. "overlapping, and the panels open to their right." },
   { key = "crumbPercent", slider = { values = CRUMB_VALUES, format = function(v) return v .. "% of units listed" end },
     label = "Ignore cheap amounts below (stackable items)",
-    help = "Price levels holding less than this share of all units listed are ignored for reagent costs and sale "
-      .. "prices: on a busy Auction House they're gone before you can buy them. Uses ProfitCraft's scan data "
-      .. "(Auctionator's detailed scan, or ProfitCraft's own full scan)." },
+    help = "Price levels holding less than this share of all units listed are ignored for sale prices: on a busy "
+      .. "Auction House they're gone before you can buy them. Uses ProfitCraft's scan data (Auctionator's detailed "
+      .. "scan, or ProfitCraft's own full scan). Reagent costs have their own protection against short price dips "
+      .. "(the cheapest 5% of units over the last 24 hours); they only use this setting until ProfitCraft has seen all "
+      .. "of an item's listings (a full scan, or a search for that item)." },
   { key = "summaryScanWarning", label = "Warn when Auctionator runs a summary scan",
     help = "When Auctionator runs its quick SUMMARY scan, a raid-warning style message and an orange chat line say "
       .. "how to switch it to its detailed scan, which ProfitCraft needs for exact reagent costs and On Sale. Never "

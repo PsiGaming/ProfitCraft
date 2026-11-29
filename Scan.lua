@@ -50,34 +50,46 @@ function Scan:GetLive(itemID)
   return live and live[itemID]
 end
 
--- quiet: the caller sends PRICES_CHANGED once for many items.
-local function StoreLive(itemID, byPrice, total, quiet)
+-- quiet: the caller sends PRICES_CHANGED once for many items. kind "commodity": all listings of a stackable item
+-- (also a reading for reagent prices, Prices:AddReading); "browse": only the cheapest price (marked, so reagent
+-- costs leave it out).
+local function StoreLive(itemID, byPrice, total, quiet, kind)
   local levels, units = {}, 0
   for price, quantity in pairs(byPrice) do
     levels[#levels + 1] = { price, quantity }
     units = units + quantity
   end
   table.sort(levels, function(a, b) return a[1] < b[1] end)
-  for i = MAX_LEVELS + 1, #levels do levels[i] = nil end
   local key = Scan:RulesetKey()
   PC.db.livePrices[key] = PC.db.livePrices[key] or {}
-  PC.db.livePrices[key][itemID] = { time = time(), levels = levels, total = math.max(total or 0, units) }
+  total = math.max(total or 0, units)
+  if kind == "commodity" then PC.Prices:AddReading(itemID, levels, total) end
+  for i = MAX_LEVELS + 1, #levels do levels[i] = nil end
+  PC.db.livePrices[key][itemID] = { time = time(), levels = levels, total = total, browse = kind == "browse" or nil }
   if not quiet then PC:Send("PRICES_CHANGED") end
 end
 
 -- Browse searches (AUCTION_HOUSE_BROWSE_RESULTS_UPDATED / _ADDED): what Auctionator's Search button runs (its shopping
 -- searches, Auctionator 346 Source_ModernAH/Search/Mixins/DirectSearchProviderMixin.lua: SendBrowseQuery), Blizzard's
 -- own search box, and the Vendor quick scan (2026-11-24: beta.6 still showed Bolt of Mageweave profitable
--- after a Search). A browse result has only an item's cheapest price and the units listed in all, so the item counts
--- at that price for every unit (as Auctionator's own prices do); the crumb limit can't apply. A row that includes
--- the player's own listings is still used: its cheapest price is the price to beat.
+-- after a Search). A browse result has only an item's cheapest price and the units listed in all, and says nothing
+-- about how many are that cheap (2026-11-29: Silk Cloth was stored as all 19,256 units at the cheapest listing, so
+-- one cheap stack priced the whole supply). So a browse result may only make a recipe look less profitable: it
+-- raises a reagent's price when its cheapest is above it (Prices:NoteCheapest; the cheap units are gone), and it
+-- lowers a sale price when its cheapest is below it (stored, counted for every unit, marked as a browse result so
+-- reagent costs leave it out). A row that includes the player's own listings is still used: its cheapest price is
+-- the price to beat.
 local function LiveBrowse(rows)
   if not (PC.db and rows) then return end
   local changed = false
   for _, row in ipairs(rows) do
     local itemID = row.itemKey and row.itemKey.itemID
     if itemID and PC.db.recipeItems[itemID] and row.minPrice and (row.totalQuantity or 0) > 0 then
-      StoreLive(itemID, { [row.minPrice] = row.totalQuantity }, row.totalQuantity, true)
+      PC.Prices:NoteCheapest(itemID, row.minPrice)
+      local sale = PC.Prices:GetAuctionPrice(itemID)
+      if not sale or row.minPrice < sale then
+        StoreLive(itemID, { [row.minPrice] = row.totalQuantity }, row.totalQuantity, true, "browse")
+      end
       changed = true
     end
   end
@@ -103,7 +115,7 @@ local function LiveCommodity(itemID)
   -- All units listed (the results may come in pages; the crumb limit needs the whole market).
   local total = C_AuctionHouse.GetCommoditySearchResultsQuantity
     and (C_AuctionHouse.GetCommoditySearchResultsQuantity(itemID) or 0) - own or 0
-  StoreLive(itemID, byPrice, total)
+  StoreLive(itemID, byPrice, total, false, "commodity")
 end
 
 -- Items that aren't commodities: a row's buyoutAmount is the price of one item and the row stands for `quantity`
@@ -171,6 +183,7 @@ local function Finish()
       total = total + quantity
     end
     table.sort(list, function(a, b) return a[1] < b[1] end)
+    PC.Prices:AddReading(itemID, list, total)
     for i = MAX_LEVELS + 1, #list do list[i] = nil end
     levels[itemID], totals[itemID] = list, total
     kept = kept + 1
