@@ -87,7 +87,10 @@ local OPTIONS = {
     help = "ProfitCraft's usual AH price: the lower of today's cheapest listing and the item's usual price over the "
       .. "last days, so a short price spike doesn't count. Gear has its own price per random suffix (\"of the "
       .. "Monkey\"). Below it, what a vendor pays, or that no merchant takes the item. ProfitCraft learns prices from "
-      .. "full scans and AH searches; until an item has 3 days of prices, the tooltip says so." },
+      .. "full scans and AH searches. Until an item has 3 days of prices, the tooltip shows how many it has, e.g. "
+      .. "\"(1/3 days)\", or \"(Auctionator)\" when the price is Auctionator's. The neutral Auction House (Booty "
+      .. "Bay, Gadgetzan, Everlook) has its own prices: hold Alt over an item to see them (at a neutral Auction "
+      .. "House, Alt shows your faction's)." },
   { key = "tooltipDisenchant", label = "Disenchant estimate in item tooltips",
     help = "Adds the estimated disenchant value (average over many disenchants, priced at AH prices) and "
       .. "what the item can disenchant into to item tooltips. Not yet confirmed for Forever." },

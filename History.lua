@@ -51,6 +51,9 @@ end
 
 function History:IsSeparate() return attached ~= nil end
 
+-- The per-AH-key tables of history and scan days (Migrate.lua renames their keys).
+function History:Roots() return HistoryRoot(), ScanDaysRoot() end
+
 -- Days and hours follow the player's local clock: a day ends at local midnight, not UTC.
 -- Day number = whole days since 1970 in local time; the offset is worked out from the clock each time (summer time).
 local function LocalOffset(now)
@@ -177,13 +180,24 @@ function History:GetUsual(itemID, variant, allowFallback)
     local usual, count = Usual(prices)
     return usual, "own", count
   end
-  if not allowFallback then return nil end
+  if not allowFallback or PC.Scan:IsNeutralKey() then return nil end  -- (Auctionator's aren't the neutral AH's)
   local lows = AuctionatorDays(itemID)
   if lows and #lows >= MIN_DAYS then
     local usual, count = Usual({ unpack(lows) })
     return usual, "Auctionator", count
   end
   return nil
+end
+
+-- Number of days with ProfitCraft's own price for an item (+ variant) within the last 7, today included: how far it
+-- is from the MIN_DAYS a usual price needs.
+function History:CountDays(itemID, variant)
+  local first = Today() - USUAL_DAYS + 1
+  local count = 0
+  for _, day in ipairs(self:GetDays(itemID, variant)) do
+    if day[1] >= first then count = count + 1 end
+  end
+  return count
 end
 
 -- Days with a full scan read (Scan.lua), per ruleset key; for the "3 of the last 7 days" notice.
@@ -233,6 +247,7 @@ local function MergeEntry(into, from)
     if into.d[day] == nil then into.d[day] = price end
   end
 end
+History.MergeEntry = MergeEntry
 
 local movedCount  -- set when Migrate moved something: the login alert asks for a /reload
 

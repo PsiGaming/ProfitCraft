@@ -113,7 +113,7 @@ end
 
 -- One recipe's result with the current AH cut (for tooltips, outside the stored results).
 function Profit:Evaluate(recipe)
-  return Evaluate(recipe, PC.db.settings.ahCut)
+  return Evaluate(recipe, PC:AHCut())
 end
 
 local PROFIT_FIELD = { craft = "profitCraft", stack = "profitStack", disenchant = "profitDisenchant" }
@@ -139,7 +139,7 @@ end
 
 function Profit:Recalculate()
   if not PC.Recipes.isOpen then return end  -- reopening reads the recipes again, which recalculates
-  local cut = PC.db.settings.ahCut
+  local cut = PC:AHCut()
   local results = {}
   for _, recipe in ipairs(PC.Recipes.list) do
     results[recipe.recipeID] = Evaluate(recipe, cut)

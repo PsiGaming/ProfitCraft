@@ -278,7 +278,7 @@ function OnSale:GetLimit(itemID, variant, search)
   local stackable = self:IsStackable(itemID)
   local usual, source, days = PC.History:GetUsual(itemID, variant, stackable)
   local info = { usual = usual, source = source, days = days, stackable = stackable,
-    net = usual and usual * (1 - Settings().ahCut) }
+    net = usual and usual * (1 - PC:AHCut()) }
   if search and search.rule == "fixed" then
     if not (search.maxPrice and search.maxPrice > 0) then return nil end
     info.fixed, info.limit = true, search.maxPrice

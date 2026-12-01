@@ -41,7 +41,7 @@ end
 
 -- Disenchantable items with their values per item and which option pays most after the AH cut.
 local function BuildList()
-  local cut = PC.db.settings.ahCut
+  local cut = PC:AHCut()
   local list = {}
   for _, entry in ipairs(ReadBags()) do
     local disenchant = PC.Disenchant:GetValue(entry.itemID, entry.link)
@@ -132,7 +132,7 @@ function Bags:Refresh()
   local list = BuildList()
   scrollBox:SetDataProvider(CreateDataProvider(list), ScrollBoxConstants.RetainScrollPosition)
   footer:SetText(string.format("%d item(s). Per item; %s>|r pays most after the %d%% AH cut. D/E: estimate.",
-    #list, GOOD, math.floor(PC.db.settings.ahCut * 100 + 0.5)))
+    #list, GOOD, math.floor(PC:AHCut() * 100 + 0.5)))
 end
 
 local function Header(text, offset)

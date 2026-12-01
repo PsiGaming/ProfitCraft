@@ -215,7 +215,8 @@ local function PlacePopup()
   if saved then
     popup:SetPoint("CENTER", UIParent, "BOTTOMLEFT", saved.x, saved.y)
   elseif panel and panel:IsShown() then
-    popup:SetPoint("BOTTOM", panel, "BOTTOM", 0, 70)
+    -- 92 px up: above the session summary (the panel's inset starts 26 px up, the summary ends ~60 px above that)
+    popup:SetPoint("BOTTOM", panel, "BOTTOM", 0, 92)
   else
     popup:SetPoint("RIGHT", AuctionHouseFrame, "RIGHT", -20, 0)
   end
@@ -918,9 +919,10 @@ local function CreatePanel()
   keyButton = CreateKeyButton(inset)
   keyButton:SetPoint("TOPLEFT", 160, y)
 
-  y = y - 30
+  -- The session summary sits right above the bottom line (status and Start/Stop, 8-30 px up), growing upward to
+  -- two lines, clear of the popup's default place (PlacePopup).
   sessionText = inset:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  sessionText:SetPoint("TOPLEFT", 10, y)
+  sessionText:SetPoint("BOTTOMLEFT", inset, "BOTTOMLEFT", 10, 36)
   sessionText:SetPoint("RIGHT", inset, "RIGHT", -10, 0)
   sessionText:SetJustifyH("LEFT")
   sessionText:SetMaxLines(2)

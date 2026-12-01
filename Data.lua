@@ -89,7 +89,10 @@ PC:RegisterEvent("ADDON_LOADED", function(name)
   db.settings = type(db.settings) == "table" and db.settings or {}
   FillDefaults(db.settings, DEFAULT_SETTINGS)
   db.errors = type(db.errors) == "table" and db.errors or {}
-  db.lastScan = type(db.lastScan) == "table" and db.lastScan or {}  -- realm -> time of the last AH scan seen
+  db.lastScan = type(db.lastScan) == "table" and db.lastScan or {}  -- AH key -> time of the last Auctionator scan seen
+  -- The newest AH key per side ("Alliance", "Horde", "Neutral"): used while the game hasn't given the game mode yet
+  -- (Scan.lua, Scan:KeyFor).
+  db.lastKey = type(db.lastKey) == "table" and db.lastKey or {}
   -- Money window (UI/MoneyWindow.lua), account-wide: position (x, y of its top-right corner), locked, background
   -- colour and opacity, tracked currency IDs.
   local money = type(db.money) == "table" and db.money or {}

@@ -149,7 +149,7 @@ end
 local function ShowOffer()
   local state = inspecting
   local offer, hit = state.offer, state.hit
-  local net = hit.usual and hit.usual * (1 - Settings().ahCut)
+  local net = hit.usual and hit.usual * (1 - PC:AHCut())
   local profit = net and (net * offer.quantity - offer.total)
   local usual = hit.vendorPrice and string.format("Vendor pays %s each  -  profit %s", PC:FormatMoney(hit.vendorPrice),
     PC:FormatProfit(hit.vendorPrice * offer.quantity - offer.total))

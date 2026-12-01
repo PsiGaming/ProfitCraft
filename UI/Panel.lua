@@ -43,7 +43,7 @@ local function AddBreakdown(result)
   GameTooltip:AddDoubleLine(string.format("Sale (%s x %s)", tostring(count), PC:FormatMoney(unit)),
     PC.Prices:FormatReagent(gross, result.saleHow), 0.8, 0.8, 0.8)
   if result.saleHow == "ah" then
-    GameTooltip:AddDoubleLine(string.format("AH cut (%d%%)", math.floor(PC.db.settings.ahCut * 100 + 0.5)),
+    GameTooltip:AddDoubleLine(string.format("AH cut (%d%%)", math.floor(PC:AHCut() * 100 + 0.5)),
       PC:FormatMoney(-(gross - result.saleNet * count)), 0.8, 0.8, 0.8)
   end
   GameTooltip:AddDoubleLine("Reagents", PC:FormatMoney(-(batch and result.batchCost or result.cost)), 0.8, 0.8, 0.8)

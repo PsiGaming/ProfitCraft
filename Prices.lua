@@ -51,7 +51,8 @@ local function ScanLevels(itemID, mode)
     levels, total, seen = snapshot.levels[itemID], snapshot.totals[itemID] or 0, snapshot.time
   end
   if not levels or #levels == 0 then return nil end
-  local age = PC.Auctionator:GetAuctionAge(itemID)
+  -- (Auctionator's prices aren't the neutral AH's: there only ProfitCraft's own data counts)
+  local age = not PC.Scan:IsNeutralKey() and PC.Auctionator:GetAuctionAge(itemID)
   if age and age < DayNumber(time()) - DayNumber(seen) then return nil end
   if mode == "raw" or PC.Items:GetStackSize(itemID) == 1 then return levels, total end  -- gear: every listing counts
   local minimum = total * PC.db.settings.crumbPercent / 100
@@ -67,6 +68,7 @@ end
 function Prices:GetCurrentPrice(itemID)
   local levels = ScanLevels(itemID)
   if levels then return levels[1][1], "scan" end
+  if PC.Scan:IsNeutralKey() then return nil end  -- Auctionator's prices aren't the neutral AH's
   local price = PC.Auctionator:GetAuctionPrice(itemID)
   if price then return price, "Auctionator" end
   return nil
@@ -76,21 +78,23 @@ end
 -- item's base name is used, right for crafted gear. Returns the price and where it came from: "usual" (own history),
 -- "usual-auctionator" (Auctionator's history, stackable goods while ours is short), "scan" (today's listings),
 -- "history" (gear: its own newest daily price) or "Auctionator" (Auctionator's last price); nil when nothing is known.
+-- Third value: the days of ProfitCraft's own prices for it in the last 7 (History:CountDays; 0 when not known).
 -- Gear: Auctionator's price mixes every random suffix of the item (one price per item ID on Forever), so the suffix's
 -- own newest price comes first.
 function Prices:GetAuctionPrice(itemID, name)
   local now, source = self:GetCurrentPrice(itemID)
   local variant = PC.OnSale:Variant(itemID, name or (C_Item.GetItemInfo(itemID)))
-  if variant == nil then return now, source end  -- gear whose name isn't loaded yet: no history to look up
+  if variant == nil then return now, source, 0 end  -- gear whose name isn't loaded yet: no history to look up
   if variant ~= 0 and source ~= "scan" then
     local newest = PC.History:GetDays(itemID, variant)[1]
     if newest then now, source = newest[2], "history" end
   end
+  local days = PC.History:CountDays(itemID, variant)
   local usual, usualSource = PC.History:GetUsual(itemID, variant, PC.OnSale:IsStackable(itemID))
   if usual and (not now or usual <= now) then
-    return usual, usualSource == "own" and "usual" or "usual-auctionator"
+    return usual, usualSource == "own" and "usual" or "usual-auctionator", days
   end
-  return now, source
+  return now, source, days
 end
 
 -- How each price source is named on screen, in front of a reagent's price: "(Vend)" / "(AH)".
@@ -220,7 +224,7 @@ end
 function Prices:GetReadingPrice(itemID)
   local price, seen = ReadingPrice(Readings(itemID))
   if not price then return nil end
-  local age = PC.Auctionator:GetAuctionAge(itemID)
+  local age = not PC.Scan:IsNeutralKey() and PC.Auctionator:GetAuctionAge(itemID)
   if age and age < DayNumber(time()) - DayNumber(seen) then return nil end
   return price
 end
@@ -241,7 +245,7 @@ function Prices:GetReagentCost(itemID, quantity)
     if total < quantity then listed = total end
   elseif unit then
     auction = unit * quantity
-  else
+  elseif not PC.Scan:IsNeutralKey() then  -- (Auctionator's prices aren't the neutral AH's)
     local price = PC.Auctionator:GetAuctionPrice(itemID)
     auction = price and price * quantity
   end

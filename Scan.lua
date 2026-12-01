@@ -29,12 +29,95 @@ local LOAD_TIMEOUT = 10        -- seconds to wait for incomplete listings' item 
 
 local reading  -- state while a scan is awaited or read
 
--- "CAMWOW US2 Realm 7 PvE" + Alliance -> "CAMWOW US2 PvE|Alliance": characters on any instance of a ruleset share
--- one AH (DESIGN.md section 6); the faction is kept apart until a shared AH is confirmed.
-function Scan:RulesetKey()
-  local realm = (GetRealmName() or "?"):gsub("%s*Realm %d+", "")
-  return realm .. "|" .. (UnitFactionGroup("player") or "?")
+---------------------------------------------------------------------------
+-- Which Auction House the prices belong to (DESIGN.md section 6, "AH keys")
+---------------------------------------------------------------------------
+-- One AH per ruleset (Normal, PvP, ...) and faction, plus the neutral AH of the goblin towns, a market of its own.
+-- The game gives no realm name on Forever any more (GetRealmName() "", GetRealmID() 0, seen in game), but the
+-- ruleset is the game mode: C_GameRules.GetCurrentGameModeRecordID() = 15 on Normal (seen in game; 14 = PvP per
+-- Crafter's Journal). Key = "gm<mode>|<side>", side = the player's faction, or "Neutral" while a neutral AH is open:
+-- everything read and recorded then belongs to the neutral AH. Early at login the mode may not be given yet: then
+-- the side's newest key (PC.db.lastKey), else "pending|<side>", which Migrate.lua folds into the real key later and
+-- never saves.
+local NEUTRAL = "Neutral"
+-- The neutral AHs' maps: the goblin towns have none of their own, so their zones (Crafter's Journal's list):
+-- Stranglethorn Vale (Booty Bay), Tanaris (Gadgetzan), Winterspring (Everlook). A faction-less auctioneer elsewhere
+-- (Forever's one at Valanaar, per Crafter's Journal) connects to the player's faction's AH.
+local NEUTRAL_AH_MAPS = { [1434] = true, [1446] = true, [1452] = true }
+local NEUTRAL_CUT = 0.15  -- the neutral AH's cut (web sources, not confirmed in game)
+
+local neutralOpen = false
+local override  -- Scan:WithKey
+
+function Scan:GameMode()
+  local rules = C_GameRules
+  if not (rules and rules.GetCurrentGameModeRecordID) then return nil end
+  local ok, mode = pcall(rules.GetCurrentGameModeRecordID)
+  if ok and type(mode) == "number" and mode > 0 then return mode end
 end
+
+local function Faction() return UnitFactionGroup("player") or "?" end
+
+-- The key of a side (a faction, or NEUTRAL) on the current ruleset.
+function Scan:KeyFor(side)
+  local mode = self:GameMode()
+  if mode then
+    local key = "gm" .. mode .. "|" .. side
+    if PC.db and PC.db.lastKey then PC.db.lastKey[side] = key end
+    return key
+  end
+  return PC.db and PC.db.lastKey and PC.db.lastKey[side] or ("pending|" .. side)
+end
+
+function Scan:RulesetKey()
+  return override or self:KeyFor(neutralOpen and NEUTRAL or Faction())
+end
+
+-- The other market than the one in use: the neutral AH, or at a neutral AH the faction's (tooltip with Alt).
+function Scan:OtherKey()
+  return self:KeyFor(neutralOpen and Faction() or NEUTRAL)
+end
+
+function Scan:IsNeutralKey(key)
+  key = key or self:RulesetKey()
+  return key:sub(-#NEUTRAL - 1) == "|" .. NEUTRAL
+end
+
+function Scan:IsNeutralAH() return neutralOpen end
+
+-- Runs fn(...) as if `key` were the AH in use (the tooltip's Alt view), and returns what it returns.
+function Scan:WithKey(key, fn, ...)
+  local saved = override
+  override = key
+  local results = { pcall(fn, ...) }
+  override = saved
+  if not results[1] then error(results[2], 0) end
+  return unpack(results, 2)
+end
+
+-- The AH's cut of a sale: the neutral AH's while one is open, else the setting.
+function PC:AHCut()
+  return neutralOpen and NEUTRAL_CUT or self.db.settings.ahCut
+end
+
+-- Opening the AH: neutral when the auctioneer belongs to no faction and the player is in one of the goblin towns'
+-- zones (registered before the other AUCTION_HOUSE_SHOW handlers, which may read prices).
+PC:RegisterEvent("AUCTION_HOUSE_SHOW", function()
+  local present = UnitExists("npc") == true
+  local npc = present and UnitFactionGroup("npc")
+  local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+  local neutral = present and npc ~= "Alliance" and npc ~= "Horde" and NEUTRAL_AH_MAPS[map] == true
+  if neutral ~= neutralOpen then
+    neutralOpen = neutral
+    PC:Send("PRICES_CHANGED")
+  end
+end)
+
+PC:RegisterEvent("AUCTION_HOUSE_CLOSED", function()
+  if not neutralOpen then return end
+  neutralOpen = false
+  PC:Send("PRICES_CHANGED")
+end)
 
 function Scan:GetSnapshot()
   return PC.db.snapshot[self:RulesetKey()]

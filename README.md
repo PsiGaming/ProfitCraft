@@ -22,7 +22,9 @@ The download holds two addons: **ProfitCraft** and **ProfitCraft History**, whic
 
 Hovering a recipe at a trainer, or a recipe item (in your bags, at the AH, in chat), shows its reagent cost, sale price and profit per craft, with the profit as a percentage of the cost.
 
-**Usual price**: every sale price ProfitCraft shows is the lower of today's cheapest listing and the item's usual price over the last days, so a short price spike never makes something look profitable. Item tooltips show it as "ProfitCraft usual price", with what a vendor pays (or that no merchant takes the item) below it. Gear has its own price per random suffix ("of the Monkey"), which Auctionator mixes together. ProfitCraft learns prices from every full scan and every AH search for a single item; until an item has 3 days of prices, the tooltip says what the price is based on.
+**Usual price**: every sale price ProfitCraft shows is the lower of today's cheapest listing and the item's usual price over the last days, so a short price spike never makes something look profitable. Item tooltips show it as "ProfitCraft usual price", with what a vendor pays (or that no merchant takes the item) below it. Gear has its own price per random suffix ("of the Monkey"), which Auctionator mixes together. ProfitCraft learns prices from every full scan and every AH search for a single item; until an item has 3 days of prices, the tooltip says so, e.g. "(1/3 days)" or "(Auctionator)".
+
+**Neutral Auction House** (Booty Bay, Gadgetzan, Everlook): ProfitCraft keeps its prices apart from your faction's Auction House. While you're at a neutral Auction House, everything ProfitCraft shows uses its prices (and its larger cut); anywhere else, your faction's. In item tooltips, **hold Alt** to see the other one.
 
 **Waylaid Crates**: a crate's tooltip shows which of its bundles is cheapest to fill it with ("Cheapest fill  40 x Wool Cloth  (AH) 4s"), right under the list of bundles. Bundles ProfitCraft has no price for yet are named below it, since one of them might be cheaper.
 
