@@ -33,8 +33,8 @@ function Items:GetName(itemID)
 end
 
 -- Price a merchant pays for one item (0 = can't be sold to a merchant), or nil while not loaded. Items learned to be
--- unsellable count 0 whatever the item data says (2026-11-24: Blinding Powder had a sell price of 1s 25c in
--- the item data, but the merchant refused it).
+-- unsellable count 0 whatever the item data says (Blinding Powder has a sell price of 1s 25c in the item data,
+-- but merchants refuse it).
 function Items:GetSellPrice(itemID)
   local name, _, _, sellPrice = Info(itemID)
   if not name then return nil end
@@ -43,7 +43,7 @@ function Items:GetSellPrice(itemID)
 end
 
 -- Unsellable: learned in game (PC.db.unsellable), or on the list shipped from Forever's game data
--- (Sources/NoVendorValue.lua; seen 2026-11-24: Blinding Powder and Strange Dust both carry its flag). The bags
+-- (Sources/NoVendorValue.lua; seen in game: Blinding Powder and Strange Dust both carry its flag). The bags
 -- overrule the shipped list: an item seen there without the game's no-value flag (PC.db.sellable) counts as sellable.
 function Items:IsUnsellable(itemID)
   if not PC.db then return false end
@@ -54,18 +54,17 @@ end
 -- Verified: not unsellable, and either covered by the shipped game data (an item ID up to the highest in the data
 -- the list was made from: an item missing from the list carries no "no vendor value" flag) or seen in the bags with
 -- the game saying a merchant takes it (hasNoValue false). Unverified items get warnings, nothing is blocked; that
--- leaves items newer than the list (2026-11-24: warn only where the data hasn't checked; new items get higher
--- IDs, so far as the Forever-added 2879xx copies show).
+-- leaves items newer than the list (warn only where the data hasn't checked; new items get higher IDs, so far as
+-- the Forever-added 2879xx copies show).
 function Items:IsVerifiedSellable(itemID)
   if not PC.db or self:IsUnsellable(itemID) then return false end
   return itemID <= PC.NO_VENDOR_VALUE_MAX_ID or PC.db.sellable[itemID] == true
 end
 
 -- Learning which items no merchant takes. Neither the item data's sell price nor Blizzard's tooltips (which show no
--- sell price outside a merchant on Forever, seen 2026-11-24) tell; two signals do:
+-- sell price outside a merchant on Forever, seen in game) tell; two signals do:
 -- * Bags: C_Container.GetContainerItemInfo(...).hasNoValue (Forever API docs, ContainerDocumentation.lua; Blizzard's
---   own bag code reads it, ContainerFrame.lua). Confirmed in game: true for every Blinding Powder stack
---   (2026-11-24).
+--   own bag code reads it, ContainerFrame.lua). Confirmed in game: true for every Blinding Powder stack.
 -- * Merchants: selling a bag item (C_Container.UseContainerItem while a merchant is open) that the merchant refuses
 --   shows Blizzard's error ERR_VENDOR_DOESNT_BUY ("The merchant doesn't want that item") in UI_ERROR_MESSAGE.
 local function Learn(itemID, how)
@@ -95,7 +94,7 @@ end
 
 -- Every bag (and bank) item with a sell price in the item data is either learned to be unsellable (the game's
 -- no-value flag) or verified sellable (no flag). The list is account-wide, so every character's bags and bank add to
--- it (2026-11-24).
+-- it.
 local function ScanBags()
   if not (PC.db and C_Container and C_Container.GetContainerItemInfo) then return end
   local verified = false

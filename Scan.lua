@@ -4,11 +4,11 @@
 -- listed, without the player's own listings. Replaced by every scan. Every listing of other sellers also goes to On
 -- Sale (OnSale.lua: price history per item and suffix, finds), 0.3, and to Vendor (Vendor.lua: listings below
 -- vendor price), 0.4.0.
--- * With Auctionator: ProfitCraft never scans. It hooks Auctionator's two scan routines (internal, Auctionator
---   346/347: AuctionatorFullScanFrameMixin / AuctionatorIncrementalScanFrameMixin :InitiateScan). A full
---   ("replicate") scan is read along when the game delivers it; a summary scan only gets a chat notice.
--- * Without Auctionator: a "Full scan" button on the AH window, at most one scan per 15 minutes (Auctionator's
---   rule, FullScan/Mixins/Frame.lua CanInitiate).
+-- * The "ProfitCraft: Full scan" button on top of the AH window (bottom of this file): with Auctionator it starts
+--   Auctionator's own full scan, without Auctionator our own. At most one full scan per 15 minutes.
+-- * With Auctionator: it hooks Auctionator's two scan routines (internal, Auctionator 346/347:
+--   AuctionatorFullScanFrameMixin / AuctionatorIncrementalScanFrameMixin :InitiateScan). A full ("replicate") scan,
+--   whoever started it, is read along when the game delivers it; a summary scan only gets a chat notice.
 -- Forever API: REPLICATE_ITEM_LIST_UPDATE goes to every addon listening; GetReplicateItemInfo(index), index 0 ..
 -- GetNumReplicateItems() - 1 (as Auctionator reads it), returns name, texture, count, qualityID, usable, level,
 -- levelType, minBid, minIncrement, buyoutPrice, bidAmount, highBidder, bidderFullName, owner, ownerFullName,
@@ -16,7 +16,8 @@
 
 local _, PC = ...
 
-local NOTICE_COLOR = "|cffff8000"  -- orange, as Blizzard's raid warnings (summary-scan and history notices)
+local NOTICE_COLOR = "|cffff8000"  -- orange: the price-history notice
+local SUMMARY_COLOR = "|cff33ddff" -- bright cyan: the summary-scan notice, so it stands out in the chat
 
 local Scan = {}
 PC.Scan = Scan
@@ -39,8 +40,7 @@ function Scan:GetSnapshot()
   return PC.db.snapshot[self:RulesetKey()]
 end
 
--- Live prices (2026-11-24: Auctionator's Search showed Bolt of Mageweave losing money, but the profit list
--- kept the morning's full scan). Every AH search for one item answers with COMMODITY_SEARCH_RESULTS_UPDATED / _ADDED
+-- Live prices (so a fresh AH search beats an older full scan, e.g. one from that morning). Every AH search for one item answers with COMMODITY_SEARCH_RESULTS_UPDATED / _ADDED
 -- or ITEM_SEARCH_RESULTS_UPDATED / _ADDED to every addon, whoever searched (Blizzard's Buy tab, ProfitCraft's buy
 -- dialog and RapidFire); browse searches (Auctionator's Search button) are read further down (LiveBrowse). For the reagents and products of the recipes seen, the listings of
 -- other sellers are kept with the time they were seen (PC.db.livePrices[ruleset key][itemID] = { time, levels,
@@ -71,10 +71,9 @@ end
 
 -- Browse searches (AUCTION_HOUSE_BROWSE_RESULTS_UPDATED / _ADDED): what Auctionator's Search button runs (its shopping
 -- searches, Auctionator 346 Source_ModernAH/Search/Mixins/DirectSearchProviderMixin.lua: SendBrowseQuery), Blizzard's
--- own search box, and the Vendor quick scan (2026-11-24: beta.6 still showed Bolt of Mageweave profitable
--- after a Search). A browse result has only an item's cheapest price and the units listed in all, and says nothing
--- about how many are that cheap (2026-11-29: Silk Cloth was stored as all 19,256 units at the cheapest listing, so
--- one cheap stack priced the whole supply). So a browse result may only make a recipe look less profitable: it
+-- own search box, and the Vendor quick scan. A browse result has only an item's cheapest price and the units listed
+-- in all, and says nothing about how many are that cheap (stored as is, one cheap stack would price the whole
+-- supply). So a browse result may only make a recipe look less profitable: it
 -- raises a reagent's price when its cheapest is above it (Prices:NoteCheapest; the cheap units are gone), and it
 -- lowers a sale price when its cheapest is below it (stored, counted for every unit, marked as a browse result so
 -- reagent costs leave it out). A row that includes the player's own listings is still used: its cheapest price is
@@ -119,7 +118,7 @@ local function LiveCommodity(itemID)
 end
 
 -- Items that aren't commodities: a row's buyoutAmount is the price of one item and the row stands for `quantity`
--- of them (knowledge file, "Auction House").
+-- of them (seen in game).
 local function LiveItems(itemKey)
   local itemID = itemKey and itemKey.itemID
   if not (PC.db and itemID and PC.db.recipeItems[itemID]) then return end
@@ -155,7 +154,7 @@ PC:Listen("RECIPES_CHANGED", function()
   end
 end)
 
--- The forms the player's name may take as a seller: Forever names are "First Last" (knowledge file); how the AH
+-- The forms the player's name may take as a seller: Forever names are "First Last" (seen in game); how the AH
 -- writes them isn't known yet, so all likely forms count.
 local function OwnNames()
   local names = {}
@@ -301,12 +300,23 @@ PC:RegisterEvent("ITEM_DATA_LOAD_RESULT", function(itemID)
   FinishWhenComplete(r)
 end)
 
--- A full scan has been requested (by Auctionator or by us): wait for the game's data.
+-- A full scan has been requested (by Auctionator or by us): wait for the game's data. The server ignores a request
+-- inside its 15 minutes (from any addon, maybe another computer), so without an answer the wait ends after
+-- ANSWER_TIMEOUT (Crafter's Journal gives up after the same 2 minutes); the 15 minutes still count from this request.
+local ANSWER_TIMEOUT = 120
 local function Await(message)
   if reading then return end
-  reading = { time = time(), waiting = true }
+  local r = { time = time(), waiting = true }
+  reading = r
   PC:Print(message)
   PC:Send("SCAN_CHANGED")
+  C_Timer.After(ANSWER_TIMEOUT, function()
+    if reading ~= r or not r.waiting then return end
+    reading = nil
+    PC:Print("the Auction House didn't answer the full scan within 2 minutes, so prices are unchanged. It answers "
+      .. "one full scan every 15 minutes, whichever addon (or character) asked; the button shows when to try again.")
+    PC:Send("SCAN_CHANGED")
+  end)
 end
 
 PC:RegisterEvent("REPLICATE_ITEM_LIST_UPDATE", function()
@@ -319,7 +329,7 @@ PC:RegisterEvent("REPLICATE_ITEM_LIST_UPDATE", function()
   reading.own, reading.first = own, first
   reading.items, reading.ownForms, reading.ownSkipped = {}, {}, 0
   reading.pending, reading.pendingCount = {}, 0
-  -- On Sale's finds and price history only with the On Sale Finder on (Manual or Full Auto; 2026-11-21).
+  -- On Sale's finds and price history only with the On Sale Finder on (Manual or Full Auto).
   reading.collector = PC.OnSale and PC.OnSale:GetMode() ~= "off" and PC.OnSale:NewScanCollector() or nil
   reading.vendor = PC.Vendor:NewScanCollector()  -- Vendor finds: every full scan (Opportunities, 0.4.0)
   ReadBatch()
@@ -336,19 +346,21 @@ end)
 -- With Auctionator: follow its scans
 ---------------------------------------------------------------------------
 
-local SUMMARY_NOTICE = "Auctionator summary scan detected. For exact reagent costs and On Sale, switch "
-  .. "Auctionator to its detailed scan: Auctionator settings > Advanced > \"Use alternate slower scan mode by default\"."
-local SUMMARY_WARNING = "ProfitCraft: Auctionator ran a SUMMARY scan - On Sale needs its detailed scan"
+local SUMMARY_NOTICE = {
+  "Auctionator just ran its quick SUMMARY scan. That gives only each item's lowest price, which ProfitCraft can't "
+    .. "use for reagent costs, Opportunities or price history.",
+  "For a full scan, click \"ProfitCraft: Full scan\" on top of the Auction House window: it runs Auctionator's full "
+    .. "scan whatever Auctionator's scan setting is, and ProfitCraft reads it.",
+  "(Once per session. Off: ProfitCraft settings, \"Warn when Auctionator runs a summary scan\".)",
+}
+local summaryNoticeShown = false
 
--- Only when Auctionator really runs a summary scan, never on opening the AH (2026-11-20). A raid-warning style
--- message in the middle of the screen (Forever: Blizzard_RaidWarning, RaidWarningFrame:AddMessage) and an orange chat
--- line with the setting's path. Off with the "summaryScanWarning" setting.
+-- Only when Auctionator really runs a summary scan, never on opening the AH, and once per session (Auctionator can
+-- run one on every AH visit). A few bright chat lines. Off with the "summaryScanWarning" setting.
 local function SummaryNotice()
-  if not PC.db.settings.summaryScanWarning then return end
-  if RaidWarningFrame and RaidWarningFrame.AddMessage then
-    RaidWarningFrame:AddMessage(SUMMARY_WARNING, ChatTypeInfo and ChatTypeInfo["RAID_WARNING"])
-  end
-  PC:Print(NOTICE_COLOR .. SUMMARY_NOTICE .. "|r")
+  if not PC.db.settings.summaryScanWarning or summaryNoticeShown then return end
+  summaryNoticeShown = true
+  for _, line in ipairs(SUMMARY_NOTICE) do PC:Print(SUMMARY_COLOR .. line .. "|r") end
 end
 
 -- Each hook checks that a scan really started now (Auctionator sets its scan time when it starts one and refuses
@@ -377,25 +389,71 @@ local function HookAuctionator()
 end
 
 ---------------------------------------------------------------------------
--- Without Auctionator: our own "Full scan" button
+-- The "ProfitCraft: Full scan" button on top of the AH window
 ---------------------------------------------------------------------------
+-- One wide button above the AH window's top right corner, where Crafter's Journal puts its own (its UI.lua:
+-- CraftersJournalAHButton, 280 x 24, BOTTOMRIGHT on the AH window's TOPRIGHT, 2 px up, created when the AH opens and
+-- hidden at the neutral AH). While that button shows, ours sits right on top of it; otherwise in its place.
+-- With Auctionator the click starts Auctionator's own full scan (Auctionator.State.FullScanFrameRef:InitiateScan,
+-- internal: the frame Auctionator makes when the AH opens; Crafter's Journal calls it the same way), whatever
+-- Auctionator's scan-mode setting says: that setting only picks the routine Auctionator's own button and autoscan
+-- run. Auctionator stores the scan, the hook above reads it along, and Crafter's Journal (in its Auctionator scan
+-- mode) follows any addon's full scan. Without Auctionator: our own ReplicateItems.
+-- The 15-minute lock: the server answers one full scan every 15 minutes whoever asks (Crafter's Journal's
+-- finding: per account, so every addon and character shares it), and ignores a request inside it. So the button
+-- waits for the latest request known from any source:
+--   * ours and any other addon's while ProfitCraft runs: hook on C_AuctionHouse.ReplicateItems, saved in
+--     ProfitCraftDB.lastFullScan (account-wide, so it carries over to other characters and /reload);
+--   * Auctionator's: its saved Auctionator.SavedState.TimeOfLastReplicateScan (internal; what its full-scan frame
+--     checks, Source_ModernAH/FullScan/Mixins/Frame.lua CanInitiate, which wants more than 15 minutes);
+--   * Crafter's Journal's: its saved CraftersJournalDB.lastFullScan (internal; request times, its own and other
+--     addons' it saw, Scanner.lua LastFullScan), for requests made while ProfitCraft wasn't loaded.
 
+local CJ_BUTTON = "CraftersJournalAHButton"
 local button, ticking
 
+local function AuctionatorFrame()
+  local st = type(Auctionator) == "table" and Auctionator.State
+  local f = type(st) == "table" and st.FullScanFrameRef
+  if type(f) == "table" and type(f.InitiateScan) == "function" then return f end
+end
+
+local function AuctionatorLastScan()
+  local state = type(Auctionator) == "table" and Auctionator.SavedState
+  local t = type(state) == "table" and state.TimeOfLastReplicateScan
+  return type(t) == "number" and t or nil
+end
+
+local function CrafterJournalLastScan()
+  local db = type(CraftersJournalDB) == "table" and CraftersJournalDB.lastFullScan
+  local last
+  if type(db) == "table" then
+    for _, t in pairs(db) do
+      if type(t) == "number" and (not last or t > last) then last = t end
+    end
+  end
+  return last
+end
+
 local function SecondsToWait()
-  return (PC.db.lastFullScan or 0) + FULL_SCAN_GAP - time()
+  local unlock = (PC.db.lastFullScan or 0) + FULL_SCAN_GAP
+  local auctionator = PC.Auctionator:IsAvailable() and AuctionatorLastScan()
+  if auctionator then unlock = math.max(unlock, auctionator + FULL_SCAN_GAP + 1) end
+  local cj = CrafterJournalLastScan()
+  if cj then unlock = math.max(unlock, cj + FULL_SCAN_GAP) end
+  return unlock - time()
 end
 
 local function UpdateButton()
   local wait = SecondsToWait()
   if reading then
-    button:SetText("Scanning...")
+    button:SetText("ProfitCraft: scanning...")
     button:SetEnabled(false)
   elseif wait > 0 then
-    button:SetText(string.format("Scan in %d:%02d", math.floor(wait / 60), wait % 60))
+    button:SetText(string.format("ProfitCraft: next full scan in %d:%02d", math.floor(wait / 60), wait % 60))
     button:SetEnabled(false)
   else
-    button:SetText("Full scan")
+    button:SetText("ProfitCraft: Full scan")
     button:SetEnabled(true)
   end
 end
@@ -409,28 +467,73 @@ local function Tick()
   C_Timer.After(1, Tick)
 end
 
+-- On top of Crafter's Journal's button while it shows, else in its place.
+local function Place()
+  if not button then return end
+  local cj = _G[CJ_BUTTON]
+  button:ClearAllPoints()
+  if cj and cj:IsShown() then
+    button:SetPoint("BOTTOMRIGHT", cj, "TOPRIGHT", 0, 2)
+  else
+    button:SetPoint("BOTTOMRIGHT", AuctionHouseFrame, "TOPRIGHT", 0, 2)
+  end
+end
+
+-- Crafter's Journal makes its button when the AH opens (and retries a moment later while the AH window isn't
+-- loaded), so it may not exist yet when ours is placed: look again shortly, and follow it showing or hiding.
+local cjHooked = false
+local function FollowCrafterJournal()
+  Place()
+  local cj = _G[CJ_BUTTON]
+  if cj and not cjHooked and cj.HookScript then
+    cjHooked = true
+    cj:HookScript("OnShow", Place)
+    cj:HookScript("OnHide", Place)
+  end
+end
+
+local function StartScan()
+  if reading or SecondsToWait() > 0 then return end
+  if PC.Auctionator:IsAvailable() then
+    local f = AuctionatorFrame()
+    if not f then
+      PC:Print("Auctionator isn't ready to scan yet: wait a moment, or close and reopen the Auction House.")
+      return
+    end
+    f:InitiateScan()
+    -- The hook on Auctionator's routine starts reading; this covers a frame made before the hook.
+    if f.inProgress and type(f.state) == "table" and f.state.TimeOfLastReplicateScan == time() then
+      Await("reading Auctionator's full scan...")
+    end
+    if not reading then PC:Print("Auctionator didn't start a full scan (it allows one every 15 minutes).") end
+  else
+    Await("full scan started, waiting for the Auction House...")
+    C_AuctionHouse.ReplicateItems()
+  end
+  UpdateButton()
+end
+
 local function CreateButton()
-  local parent = AuctionHouseFrame
-  button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-  button:SetSize(110, 22)
-  -- Next to the money display at the bottom left (Forever source: Blizzard_AuctionHouseUI/Shared/
-  -- Blizzard_AuctionHouseFrame.xml, MoneyFrameInset).
-  button:SetPoint("LEFT", parent.MoneyFrameInset or parent, parent.MoneyFrameInset and "RIGHT" or "BOTTOMLEFT", 4, 0)
+  button = CreateFrame("Button", nil, AuctionHouseFrame, "UIPanelButtonTemplate")
+  button:SetSize(280, 24)
   button:SetMotionScriptsWhileDisabled(true)
-  button:SetScript("OnClick", function()
-    PC:Call("full scan", function()
-      if reading or SecondsToWait() > 0 then return end
-      PC.db.lastFullScan = time()
-      Await("full scan started, waiting for the Auction House...")
-      C_AuctionHouse.ReplicateItems()
-      UpdateButton()
-    end)
-  end)
+  button:SetScript("OnClick", function() PC:Call("full scan", StartScan) end)
   button:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:AddLine("ProfitCraft full scan", 1, 1, 1)
-    GameTooltip:AddLine("Reads every auction once and keeps the prices of your recipes' reagents and products. "
-      .. "One full scan every 15 minutes. With Auctionator installed, scan with Auctionator instead.", nil, nil,
+    if PC.Auctionator:IsAvailable() then
+      GameTooltip:AddLine("Runs Auctionator's full scan, whatever Auctionator's own scan setting is, and reads it: "
+        .. "prices for your recipes' reagents and products, Opportunities and price history. Auctionator saves it "
+        .. "too.", nil, nil, nil, true)
+    else
+      GameTooltip:AddLine("Reads every auction once: prices for your recipes' reagents and products, Opportunities "
+        .. "and price history.", nil, nil, nil, true)
+    end
+    if _G[CJ_BUTTON] then
+      GameTooltip:AddLine("Crafter's Journal reads this scan too (in its Auctionator scan mode, or without "
+        .. "Auctionator).", nil, nil, nil, true)
+    end
+    GameTooltip:AddLine("The Auction House allows one full scan every 15 minutes, whichever addon asks.", nil, nil,
       nil, true)
     GameTooltip:Show()
   end)
@@ -438,9 +541,12 @@ local function CreateButton()
 end
 
 PC:RegisterEvent("AUCTION_HOUSE_SHOW", function()
-  if PC.Auctionator:IsAvailable() or not AuctionHouseFrame then return end
+  if not AuctionHouseFrame then return end
   if not button then CreateButton() end
   button:Show()
+  FollowCrafterJournal()
+  C_Timer.After(0.2, FollowCrafterJournal)
+  C_Timer.After(1, FollowCrafterJournal)
   if not ticking then
     ticking = true
     Tick()
@@ -453,4 +559,8 @@ end)
 
 PC:RegisterEvent("PLAYER_LOGIN", function()
   if PC.Auctionator:IsAvailable() then HookAuctionator() end
+  -- Any addon's full-scan request (ours, Auctionator's, Crafter's Journal's, ...) starts the server's 15 minutes.
+  if C_AuctionHouse and type(C_AuctionHouse.ReplicateItems) == "function" then
+    hooksecurefunc(C_AuctionHouse, "ReplicateItems", function() PC.db.lastFullScan = time() end)
+  end
 end)

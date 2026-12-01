@@ -3,7 +3,7 @@
 -- window is anchored by its right edge, so it grows leftwards as currencies are added. Off by default (setting
 -- moneyWindow; settings window or /pcraft money). Right-click anywhere on it: add or remove a currency, lock or
 -- unlock its position, background colour with opacity, hide. Saved account-wide in ProfitCraftDB.money (one list
--- for every character, 2026-11-17); a tracked currency the character doesn't have shows 0.
+-- for every character); a tracked currency the character doesn't have shows 0.
 -- Forever source: currency list C_CurrencyInfo.GetCurrencyListSize / GetCurrencyListInfo (as Blizzard's own
 -- Currency tab, Blizzard_TokenUI/Camelot); right-click menu MenuUtil.CreateContextMenu (Blizzard_Menu; used by
 -- Forever's character window); colour picker ColorPickerFrame:SetupColorPickerAndShow with hasOpacity

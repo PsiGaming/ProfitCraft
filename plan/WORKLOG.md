@@ -4,6 +4,12 @@ What was done and when, newest first. `FEATURES.md` describes what ProfitCraft d
 
 All releases are GitHub pre-releases at github.com/PsiGaming/ProfitCraft. Version names: `0.1-alpha.0` style until `0.3-beta.0`; three numbers since 2026-11-19 (`0.3-beta.0` counts as 0.3.0). Zip names: `ProfitCraft-v<version>-forever.zip` up to `v0.2`, without the `v` from `0.3-beta.0` on.
 
+## 0.4.0-beta.13 (2026-12-01): scan button on top of the AH window
+- **"ProfitCraft: Full scan" button** (the author's request, after comparing with Crafter's Journal): a wide button above the AH window, stacked right on top of Crafter's Journal's button when that addon is installed, otherwise in its place. With Auctionator it starts Auctionator's own full scan whatever Auctionator's scan setting is (so Auctionator can stay on its summary scan), without Auctionator ProfitCraft's own. Replaces the old "Full scan" button by the money display (shown only without Auctionator). The 15-minute lock (the author: it's an account limit, obey the other addons' scans too) counts every addon's full-scan request seen while ProfitCraft runs, plus the times Auctionator and Crafter's Journal saved (scans made while ProfitCraft wasn't loaded); a request the server never answers is given up after 2 minutes. FEATURES.md "AH scan", DESIGN.md section 9. Built and tested in the harness, not yet seen in game.
+- **Summary-scan notice:** no raid warning any more; three bright cyan chat lines, once per session (the author: a noticeable block of text in the chat instead).
+- **Decided:** no "profession items only" scan (a full scan always downloads everything; Crafter's Journal's option only keeps fewer items). The author's idea of a quick scan that "deep dives" on suspicious dips is noted under FEATURES.md "Later / maybe", to discuss first.
+- Also in this change set: code comments without dates or "the author" (all files), and the plan docs' pointers to the author's private notes reworded.
+
 ## 0.4.0-beta.12 (2026-11-29): low-price fixes, crate line moved
 - The author (beta.11, in game): the "Cheapest fill" line "looks great"; asked to move it right under the bundle list (no release just for this). Built with a line post-call on the Use line (DESIGN.md section 18); falls back to the bottom if the list isn't part of that line. Not yet seen in game.
 - **Low-price fixes** (the author's decisions, 2026-11-29; FEATURES.md "Prices", DESIGN.md section 19): browse results can only make a recipe look less profitable; reagent prices from readings (cheapest 5%, one per clock hour, 24 h) with the author's dip filter (more than 20% under the median left out), weighted by age (the author: recent ones heavier, several scans a day count if reasonably far apart: one per clock hour, half-life 6 h); the "cheapest quarter" rule for real drops (the author: try it as proposed); the crumb limit no longer for reagent costs (the author: if optimal).
@@ -55,7 +61,7 @@ All releases are GitHub pre-releases at github.com/PsiGaming/ProfitCraft. Versio
 - The author (beta.4): right-click buying didn't work during a quick scan (it was refused on purpose, to keep one AH job at a time), so a good find could be gone before the scan ended. Now buying and left-click work during the scan; the scan pauses while the buy dialog is open and carries on when it closes.
 - **Loss in game:** the author bought 200 Blinding Powder for 2.4g (1s 24c each; item data and Auctionator's "Vendor" line: 1s 25c), most of the character's money; the merchant refused it ("doesn't want this item"). The vendor safety checks couldn't catch it: the vendor price itself was wrong. Tooltips show no sell price outside a merchant on Forever, so no tooltip check. Built: learning such items (bag "no value" flag, merchant refusals; `/pcraft unsellable`), **max per purchase** (default 1g) and the shared **keep at least** in the settings (the author asked for both).
 - **Filters** (188 Rough Bronze Cuirass for 3s total; asked for both options): "Stackable only" checkbox and "Single items: min profit each" (default 10s). Tooltip says whether an item stacks and how far.
-- **Confirmed after release** (2026-11-24, Blinding Powder back in the bags): the bag "no value" flag (`hasNoValue`) is `true` for every stack. Recorded in `knowledge/forever-vs-vanilla.md` ("Merchants"). Check used: `/run for b=0,5 do for s=1,C_Container.GetContainerNumSlots(b) do local i=C_Container.GetContainerItemInfo(b,s) if i and (i.hasNoValue or (i.itemName or ""):find("Blinding")) then print(i.hyperlink, i.hasNoValue) end end end`.
+- **Confirmed after release** (2026-11-24, Blinding Powder back in the bags): the bag "no value" flag (`hasNoValue`) is `true` for every stack. Recorded in the author's private notes. Check used: `/run for b=0,5 do for s=1,C_Container.GetContainerNumSlots(b) do local i=C_Container.GetContainerItemInfo(b,s) if i and (i.hasNoValue or (i.itemName or ""):find("Blinding")) then print(i.hyperlink, i.hasNoValue) end end end`.
 - Tests: 484 checks + 16 without Auctionator.
 
 ## 0.4.0-beta.4 (2026-11-24): live quick-scan list, "Check top items", Vendor finds to RapidFire
@@ -82,7 +88,7 @@ All releases are GitHub pre-releases at github.com/PsiGaming/ProfitCraft. Versio
 
 ## 0.4.0-beta.0 (2026-11-24): Opportunities
 - Everything designed below, built and tested (437 checks + 16 without Auctionator). New files `Vendor.lua`, `UI/Vendor.lua`. The `.toc` `## Notes` line no longer says Auctionator's prices are required.
-- Version name: the author corrected the versioning rule (AGENTS.md had it as "no stage suffix"): a new milestone starts as `-beta.N` until its feature set is tested and locked in, then the suffix is dropped.
+- Version name: the author corrected the versioning rule (the author's private notes had it as "no stage suffix"): a new milestone starts as `-beta.N` until its feature set is tested and locked in, then the suffix is dropped.
 - Changed during the build: Opportunities can't be switched off, only its On Sale part; Vendor finds print **one chat line per scan** with how many there are and the total profit (replacing "no chat line"); AH tabs reordered top to bottom Recipes, Opportunities, RapidFire last (an `order` field per tab); **finds expire** on both lists (one setting, 10 min to 4 h, default 30 min, Claude's pick; Vendor finds had no expiry, On Sale finds were only cleared when the AH closed); a **Quick scan** button on the Vendor page, modelled on Auctionator's summary scan (the author asked for it to test by pressing it every few minutes at the AH; Auto quick scan left for after the first tests).
 - Test harness: per-item vendor prices (`SELL`), search boxes, Shift; old checks updated where the intended behaviour changed (pants per stack now x10, the "Sale price" label, the Opportunities settings page and tab).
 
@@ -165,7 +171,7 @@ All releases are GitHub pre-releases at github.com/PsiGaming/ProfitCraft. Versio
 
 ## 0.3-beta.0 (2026-11-19): On Sale
 - Goal: RapidFire works but needs constant speed and attention, and others take cheap cloth within seconds. Instead: a character waits at the AH with the game in the background; ProfitCraft checks broad searches and plays a sound on a find.
-- **Decided:** On Sale gets its own searches (Auctionator's text format, paste-in) and **its own price history per item and suffix**, so it works without Auctionator and keeps random suffixes apart; Auctionator only as fallback. This replaced the 2026-11-17 decisions "history from Auctionator" and "without Auctionator no On Sale". Checked first: Auctionator keeps one history per item ID on Forever (all 7,096 keys in `data/savedvariables/Auctionator-20261117-1448.lua`; suffix keys only for Classic's old AH).
+- **Decided:** On Sale gets its own searches (Auctionator's text format, paste-in) and **its own price history per item and suffix**, so it works without Auctionator and keeps random suffixes apart; Auctionator only as fallback. This replaced the 2026-11-17 decisions "history from Auctionator" and "without Auctionator no On Sale". Checked first: Auctionator keeps one history per item ID on Forever (all 7,096 keys in the author's Auctionator data; suffix keys only for Classic's old AH).
 - Built: `History.lua`, `OnSale.lua`, `UI/OnSale.lua`; small changes in `Scan.lua`, `UI/Rapid.lua`, `UI/Settings.lua`, `Data.lua`. RapidFire and On Sale never run together (instead of sharing the pace).
 - **Design as released, changed since:** usual price = the median of the last 7 daily prices once there are 3 days (any 3 of 14 stored); Auctionator's history as fallback for stackable goods and gear without a random suffix; history keys `itemID:suffix`; thresholds gear 65%, reagents 40%, minimum profit 50s; settings in a second column of the settings window; an "On Sale" button on the AH window left of RapidFire's, "On Sale (3)" with finds; On Sale always available (no on/off).
 - The old 0.3 list (filters, hover breakdown, vendor comparison, crafted reagents, shopping list) moved to 0.4.
@@ -176,7 +182,7 @@ All releases are GitHub pre-releases at github.com/PsiGaming/ProfitCraft. Versio
 - Same code as 0.2-beta.10, used by the author for several days. Briefly a normal (not pre-) release for a WowUp test; confirmed that WowUp's Stable channel then offers no pre-releases.
 
 ## 0.2-beta.10 (2026-11-17): RapidFire purchase fix, price tolerance
-- **The purchase call comes first in the Buy click**, before the button is greyed or anything printed: Forever blocks it otherwise (cause found; knowledge file; beta.8's argument change was not it).
+- **The purchase call comes first in the Buy click**, before the button is greyed or anything printed: Forever blocks it otherwise (cause found; the author's private notes; beta.8's argument change was not it).
 - The same request is sent only once per state of the listings (spamming Space or the mouse sends nothing more).
 - **Price tolerance** slider 0-25%, default 0%. Panel 580 px tall.
 
@@ -235,7 +241,7 @@ All releases are GitHub pre-releases at github.com/PsiGaming/ProfitCraft. Versio
 
 ## 0.1-alpha.5 (2026-11-14): trainer and recipe tooltips, BoP
 - Disenchant tooltip lists what the item can disenchant into (keep it always shown); trainer and recipe item tooltips with reagent cost, AH price, profit per craft and craft-and-disenchant (`UI/RecipeTooltip.lua`); bind-on-pickup products get no sale profit anywhere ("BoP"), craft-and-disenchant still shown.
-- Forever facts behind the tooltips: PsiLab 0.1-alpha.2 results, `data/psilab/PsiLab-2026-11-14-alpha2-trainer.lua`. Unchecked: recipes of professions the character doesn't have.
+- Forever facts behind the tooltips: PsiLab 0.1-alpha.2 results (kept with the author's private data). Unchecked: recipes of professions the character doesn't have.
 - All confirmed working in game by the author (2026-11-14). Tests: 84 checks.
 
 ## 2026-11-14: decisions

@@ -1,7 +1,7 @@
 -- ProfitCraft: RapidFire (watch list & quick buy; FEATURES.md "RapidFire: watch list & quick buy")
 -- While the AH is open and RapidFire runs, the watched reagents are searched in turn (C_AuctionHouse.SendSearchQuery;
 -- Blizzard allows 100 searches a minute, Forever API docs). Each item is searched every `interval` seconds, but at
--- least as many seconds as items are active (2026-11-17), so at most one search a second. The AH also pushes
+-- least as many seconds as items are active, so at most one search a second. The AH also pushes
 -- changes to open searches (COMMODITY_SEARCH_RESULTS_UPDATED).
 -- When units at or under an item's max price are listed, a popup offers them; while it shows, only that item is
 -- searched (every second), so the AH's current search is the item being bought, as when buying through Blizzard's
@@ -77,7 +77,7 @@ local function DurationText(seconds)
 end
 
 -- The highest price per unit RapidFire may pay for an item: its max, and for items added from the Vendor page
--- (entry.vendorPrice) never as much as a vendor pays (2026-11-24: never lose money on a vendor flip).
+-- (entry.vendorPrice) never as much as a vendor pays, so a vendor flip never loses money.
 local function Ceiling(entry)
   if entry.vendorPrice then
     if PC.Items:IsUnsellable(entry.itemID) then return 0 end  -- learned since: no merchant takes it
@@ -160,7 +160,7 @@ end
 
 -- The chart's bars: bar index (1 = oldest, HISTORY_BARS = now) -> the lowest price checked in that bar's time slot.
 -- Slots are fixed to the clock (every check stays in its slot for good); counting them back from "now" made checks
--- slide between neighbouring bars, so bars jumped up and back (2026-11-17). Only the newest bar changes.
+-- slide between neighbouring bars, so bars jumped up and back. Only the newest bar changes.
 function Rapid:GetHistoryBars(itemID)
   local slotLength = HISTORY_SECONDS / HISTORY_BARS
   local current = math.floor(GetTime() / slotLength)
@@ -313,7 +313,7 @@ local function Abandon(message, cancel)
 end
 
 -- The purchase call comes FIRST in the click: Forever blocks it when the click has already disabled its own button
--- ("tried to call the protected function StartCommoditiesPurchase()", 2026-11-17; same finding and fix in
+-- ("tried to call the protected function StartCommoditiesPurchase()"; same finding and fix in
 -- other Forever AH addons: Goldbook PR #90, GoldCap PR #22). Before it only plain checks; button, chat and timers after.
 -- A request is sent once per state of the listings: pressing again does nothing until fresh listings for the item
 -- arrive (no repeated requests to the server, also after a blocked or refused one).
@@ -343,7 +343,7 @@ PC:RegisterEvent("COMMODITY_PRICE_UPDATED", function(unitPrice, totalPrice)
   if not p or p.confirmed then return end
   Debug(string.format("quote: %s each, %s in total", PC:FormatMoney(unitPrice), PC:FormatMoney(totalPrice)))
   -- Accepted when it costs what was expected, or (price tolerance) when the average per unit stays within the
-  -- tolerance above the max price (2026-11-17: trigger at the max, still buy if the price moved a little).
+  -- tolerance above the max price (triggered at the max, it still buys if the price moved a little).
   -- 0% stays strict: exactly the expected cost (no unit above the max).
   local limit = p.expected
   local entry = Entry(p.itemID)
@@ -475,7 +475,7 @@ function Rapid:IsBuying() return pending ~= nil end
 
 ---------------------------------------------------------------------------
 -- Session summary: what RapidFire bought during this AH visit. Shown on the panel; printed to chat and reset when
--- the AH closes (2026-11-17). Purchases made with Blizzard's or Auctionator's buttons are not included: the
+-- the AH closes. Purchases made with Blizzard's or Auctionator's buttons are not included: the
 -- game reports those without item, quantity or price.
 ---------------------------------------------------------------------------
 
@@ -533,7 +533,7 @@ end)
 ---------------------------------------------------------------------------
 
 -- Adds an item by ID. Only stackable goods (the AH sells them by quantity); while the item's data is still loading
--- (stack size unknown) it is added. From the Vendor page (Shift + left-click; 2026-11-24): with a max of one
+-- (stack size unknown) it is added. From the Vendor page (Shift + left-click): with a max of one
 -- copper below the vendor price and that vendor price kept (entry.vendorPrice), so RapidFire never pays as much as a
 -- vendor gives (Ceiling, and the quote check); an item already watched gets that max and vendor price. Returns true
 -- when the item is on the list afterwards.
@@ -925,7 +925,7 @@ local function CreatePanel()
   sessionText:SetJustifyH("LEFT")
   sessionText:SetMaxLines(2)
 
-  -- Bottom line: the status, and Start/Stop at the right (2026-11-17).
+  -- Bottom line: the status, and Start/Stop at the right.
   startButton = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
   startButton:SetSize(80, 22)
   startButton:SetPoint("BOTTOMRIGHT", -8, 8)

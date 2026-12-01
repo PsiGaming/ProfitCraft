@@ -1,6 +1,6 @@
 -- ProfitCraft: Auctionator source
 -- Reads prices through Auctionator's public API (Auctionator.API.v1) only. Auctionator is optional:
--- without it these functions return nil. Confirmed on Forever with Auctionator 346 (PsiLab, 2026-11-13):
+-- without it these functions return nil. Confirmed on Forever with Auctionator 346 (PsiLab):
 -- all functions used here exist, and RegisterForDBUpdate fires after each AH scan.
 
 local _, PC = ...
@@ -42,7 +42,7 @@ function Source:GetAuctionAge(itemID)
 end
 
 -- Time (seconds, as time()) of the last Auctionator AH scan ProfitCraft saw on this realm, or nil if none yet.
--- Recorded from RegisterForDBUpdate, which fires after each scan (PsiLab, 2026-11-13).
+-- Recorded from RegisterForDBUpdate, which fires after each scan (PsiLab).
 function Source:GetLastScanTime()
   return PC.db.lastScan[GetRealmName()]
 end

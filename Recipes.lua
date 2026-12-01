@@ -1,7 +1,7 @@
 -- ProfitCraft: Recipes
 -- Reads the learned recipes of the open profession. Uses C_TradeSkillUI.GetAllRecipeIDs (every recipe of the
 -- open profession, learned or not) and keeps the learned ones: GetFilteredRecipeIDs follows the window's
--- search and filters, so it can't give a complete ranking (PsiLab, 2026-11-13).
+-- search and filters, so it can't give a complete ranking (PsiLab).
 
 local _, PC = ...
 
@@ -44,7 +44,7 @@ local function ReadReagents(schematic)
 end
 
 -- One recipe in ProfitCraft's form, or nil. Also works with no profession window open, for learned and unlearned
--- recipes of the character's professions (PsiLab, 2026-11-14); `info` is optional (name and icon).
+-- recipes of the character's professions (PsiLab); `info` is optional (name and icon).
 function Recipes:Load(recipeID, info)
   local schematic = C_TradeSkillUI.GetRecipeSchematic(recipeID, false)
   if not schematic then return nil end

@@ -12,23 +12,23 @@
 local _, PC = ...
 
 local CRUMB_VALUES = { 0.5, 1, 2, 3 }  -- % of all units listed
-local TAB_SIZES = {}  -- 24 to 44 px in steps of 4; 44 is about Forever's own side tabs (2026-11-20)
+local TAB_SIZES = {}  -- 24 to 44 px in steps of 4; 44 is about Forever's own side tabs
 for size = 24, 44, 4 do TAB_SIZES[#TAB_SIZES + 1] = size end
 local GEAR_DISCOUNTS = { 50, 55, 60, 65, 70, 75, 80, 85, 90 }
 local REAGENT_DISCOUNTS = { 40, 45, 50, 55, 60, 65, 70, 75 }
 local MIN_PROFITS = { 0, 1000, 2500, 5000, 10000, 25000, 50000, 100000 }  -- copper
 local MAX_PROFITS = { -1, 50000, 100000, 200000, 500000, 1000000, 0 }  -- copper; -1 = Auto, 0 = unlimited
 local ONSALE_INTERVALS = { 5, 10, 15, 30, 60, 120 }  -- seconds
-local EXPIRY_MINUTES = { 10, 30, 60, 120, 240 }  -- Vendor and On Sale finds (2026-11-24)
+local EXPIRY_MINUTES = { 10, 30, 60, 120, 240 }  -- Vendor and On Sale finds
 local QUICK_CHECKS = { 5, 10, 20 }  -- items a Vendor quick scan checks in detail
 local SINGLE_MIN_PROFITS = { 0, 100, 500, 1000, 2500, 5000, 10000 }  -- copper; Vendor finds of items that don't stack
 local COLUMN_WIDTH = 320
 
 -- In display order. { page = "..." } starts a page (one page button each at the top), { title = "..." } a section
 -- heading (newColumn = true: it starts the next column), { divider = true } a line. requires = function: greyed out
--- while it returns false. money = true: gold and silver boxes (any amount; 2026-11-24: sliders were too
+-- while it returns false. money = true: gold and silver boxes (any amount; sliders are too
 -- restrictive for amounts of money); get / set: a value kept outside PC.db.settings.
--- Pages (2026-11-21): General / Crafting profit / Opportunities (named On Sale until 0.4.0), one column wide
+-- Pages: General / Crafting profit / Opportunities, one column wide
 -- (small screens).
 local function OnSaleOn() return PC.db.settings.onSaleMode ~= "off" end
 
@@ -69,9 +69,9 @@ local OPTIONS = {
       .. "(the cheapest 5% of units over the last 24 hours); they only use this setting until ProfitCraft has seen all "
       .. "of an item's listings (a full scan, or a search for that item)." },
   { key = "summaryScanWarning", label = "Warn when Auctionator runs a summary scan",
-    help = "When Auctionator runs its quick SUMMARY scan, a raid-warning style message and an orange chat line say "
-      .. "how to switch it to its detailed scan, which ProfitCraft needs for exact reagent costs and On Sale. Never "
-      .. "shown on just opening the Auction House." },
+    help = "When Auctionator runs its quick SUMMARY scan, a few bright chat lines explain that ProfitCraft needs a "
+      .. "full scan (exact reagent costs, Opportunities, price history) and point to the \"ProfitCraft: Full "
+      .. "scan\" button on top of the Auction House window. Once per session." },
   { title = "Troubleshooting" },
   { key = "debug", label = "Debug mode: show errors in chat",
     help = "Errors are always logged (/pcraft errors). With debug mode on they are also printed in chat as "
@@ -179,11 +179,11 @@ local OPTIONS = {
 local ROW_SPACING = 30
 local SLIDER_ROWS = 1.5   -- a slider, dropdown or money input: its label, then the control just below it
 local DIVIDER_ROWS = 0.5  -- a divider line takes half a row
-local TITLE_ROWS = 1      -- a section heading, with a gap above it (2026-11-24: too close to the row above)
+local TITLE_ROWS = 1      -- a section heading, with a gap above it
 local PAGE_BUTTONS = 32   -- height of the page buttons' row
 local CONTROL_WIDTH = 200 -- sliders and dropdowns
 
--- Layout (2026-11-24: the Opportunities page ran off the window; padding around it): a page flows into a
+-- Layout (so a long page stays inside the window, with padding around it): a page flows into a
 -- further column at a heading marked newColumn, or once a column would hold more than MAX_COLUMN_ROWS rows, breaking
 -- only at a section heading so a section stays together. The window is sized for the tallest column and the most
 -- columns.

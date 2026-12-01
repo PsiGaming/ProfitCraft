@@ -4,7 +4,7 @@ A crafting-profit addon for World of Warcraft: Forever. It ranks the recipes you
 
 At the Auction House it adds three tabs: **Recipes** (which recipes on the AH are worth buying), **Opportunities** (listings below what a vendor pays for them, and optionally listings far below their usual price) and **RapidFire** (quick buying of watched reagents).
 
-**Status: in development** (version 0.4; every release is a pre-release). [Auctionator](https://www.curseforge.com/wow/addons/auctionator) is optional and recommended: with it, ProfitCraft uses Auctionator's prices and reads along when Auctionator scans the AH. Without it, ProfitCraft scans the AH itself.
+**Status: in development** (version 0.4; every release is a pre-release). [Auctionator](https://www.curseforge.com/wow/addons/auctionator) is optional and recommended: with it, ProfitCraft uses Auctionator's prices, and its scan button runs Auctionator's full scan. Without it, ProfitCraft scans the AH itself.
 
 ## Install
 
@@ -12,7 +12,7 @@ With [WowUp](https://wowup.io): install from this repository's URL. Or download 
 
 ## Use
 
-1. Scan the Auction House: with Auctionator, use its scan (its detailed scan gives the best prices, see "AH scans" below); without it, use ProfitCraft's **Full scan** button on the AH window. Merchant prices (thread, vials, ...) come from Auctionator, which records them when you visit merchants.
+1. Scan the Auction House with the **ProfitCraft: Full scan** button on top of the AH window (with Auctionator installed it runs Auctionator's full scan, see "AH scans" below). Merchant prices (thread, vials, ...) come from Auctionator, which records them when you visit merchants.
 2. Open a profession. The ProfitCraft panel appears to the right of the profession window, with your learned recipes ranked by profit.
 3. The mode button switches between **Per craft**, **Per stack** (one full stack of the product, or 10 of a product that doesn't stack) and **Disenchant** (craft it, then disenchant it). **Profitable only** at the top of the list hides recipes that lose money or have no price yet; the search box next to it shows only recipes whose name contains what you type.
 4. Hover a recipe in the list for the sum: sale, AH cut, reagents, profit for one craft. Hold **Shift** to see it for a full stack (or 10).
@@ -34,7 +34,7 @@ Hovering a recipe at a trainer, or a recipe item (in your bags, at the AH, in ch
 
 **Profit macro**: the "Create Profit Macro" button in ProfitCraft's settings window creates a macro "PCraft" for your action bar: left-click opens the profit list, right-click the settings.
 
-**AH scans** (0.2): with Auctionator installed, ProfitCraft reads along when Auctionator runs its detailed scan (Auctionator settings > Advanced > "Use alternate slower scan mode by default"); after a summary scan it shows a notice (can be turned off in Settings > General). Without Auctionator, a **Full scan** button on the Auction House window does the scan (one every 15 minutes). ProfitCraft keeps only the prices of your recipes' reagents and products, without your own listings. For sale prices, tiny cheap amounts of stackable items (under 1% of all units listed, adjustable in Settings > General) are ignored, since they're gone before you could buy them.
+**AH scans**: the wide **ProfitCraft: Full scan** button sits on top of the Auction House window (right on top of Crafter's Journal's button, if you use that addon). With Auctionator installed it runs Auctionator's full (detailed) scan, whatever Auctionator's own scan setting is, so you can leave Auctionator on its quick summary scan; Auctionator keeps that scan too, and Crafter's Journal reads it as well. Without Auctionator, ProfitCraft runs the scan itself. The Auction House allows one full scan every 15 minutes, whichever addon asks; the button shows the wait. ProfitCraft also reads along whenever Auctionator runs a detailed scan of its own; after an Auctionator summary scan it says so in chat, once per session (can be turned off in Settings > General). ProfitCraft keeps only the prices of your recipes' reagents and products, without your own listings. For sale prices, tiny cheap amounts of stackable items (under 1% of all units listed, adjustable in Settings > General) are ignored, since they're gone before you could buy them.
 
 **Reagent prices are protected against short price dips** (on a busy AH, brief cheap listings are bought within seconds, often by bots). Every full scan and every search for a single item (Blizzard's Buy tab, ProfitCraft's buy dialog, RapidFire) notes the average price of the cheapest 5% of the units listed, at most once an hour, for the last 24 hours. A reagent costs the average of those, with recent ones counting more and dips more than 20% under the usual price left out. It's never below the latest one, so a rise counts at once. When at least a quarter of all units are listed 5% or more under that price, the market has really moved and the new price counts at once. A bigger amount costs at least what buying it from the current listings would cost. Searches that only show each item's cheapest price (Auctionator's Shopping tab, Blizzard's search box, the Quick scan) can only make a recipe look less profitable: they raise a reagent's price when everything is dearer, and lower a sale price when something is cheaper.
 

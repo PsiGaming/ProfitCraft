@@ -1,7 +1,7 @@
 -- ProfitCraft: tabs for the panels at the Auction House (RapidFire, On Sale)
 -- A thin column of icon tabs at the bottom of the AH window's right edge (more visible there than at the
 -- top), outside it, so no AH tab's buttons (Blizzard's Auctions
--- tab, Auctionator's Shopping and Cancelling tabs) can cover them (2026-11-20). Always visible: the panels
+-- tab, Auctionator's Shopping and Cancelling tabs) can cover them. Always visible: the panels
 -- open to the right of the column (as ProfitCraft's profit list sits right of Forever's profession tabs), and the
 -- open panel's tab is lit; clicking it again closes the panel.
 -- The tabs are small CheckButtons drawn like Forever's character-window buttons (Camelot PaperDollFrame.xml:
@@ -38,7 +38,7 @@ function AHTabs:Place(panel)
 end
 
 local entries = {}  -- { key, title, icon, help, order, open(), panel(), count(), shown() }, top to bottom
--- order: position from the top (2026-11-24: Recipes, Opportunities, RapidFire last).
+-- order: position from the top (Recipes, Opportunities, RapidFire last).
 -- shown(): optional; false hides the tab (and closes its panel).
 local column
 
@@ -88,8 +88,8 @@ local function CreateTab(entry)
   tab.border:SetPoint("CENTER", 0, -1)
   tab:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
   -- SetCheckedTexture takes the texture only (Forever API docs, SimpleCheckboxAPI); its blend mode is set on the
-  -- texture. 0.3.6 passed "ADD" as a second argument, which was ignored: drawn normally, the glow's dark parts
-  -- blacked out the icon (2026-11-20).
+  -- texture. A blend mode passed as a second argument is ignored: drawn normally, the glow's dark parts black
+  -- out the icon.
   tab:SetCheckedTexture("Interface\\Buttons\\CheckButtonHilight")
   tab:GetCheckedTexture():SetBlendMode("ADD")
   tab.badge = tab:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")

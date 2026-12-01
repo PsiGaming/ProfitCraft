@@ -1,4 +1,4 @@
--- ProfitCraft: Recipes panel at the Auction House (2026-11-20)
+-- ProfitCraft: Recipes panel at the Auction House
 -- "Scan recipes" searches the AH for the recipe items of the character's professions and lists them by how much a
 -- craft of the recipe earns, so nobody has to hover hundreds of recipes one by one.
 -- * Professions: GetProfessions / GetProfessionInfo, as Forever's own profession window (Camelot
@@ -7,14 +7,14 @@
 -- * One browse search per profession (itemClassFilters { classID = Recipe, subClassID }), more pages with
 --   RequestMoreBrowseResults until HasFullBrowseResults (at most MAX_PAGES), one AH request a second. The On Sale watch
 --   is paused meanwhile (OnSale:SetBusy); not while RapidFire runs.
--- * Which recipe an item teaches: the ItemSpellTriggerLearn line of its tooltip data (PsiLab, 2026-11-14, from bag
+-- * Which recipe an item teaches: the ItemSpellTriggerLearn line of its tooltip data (PsiLab, from bag
 --   items; the same line ProfitCraft's recipe tooltips use). Read with C_TooltipInfo.GetItemByID (Forever API docs;
 --   not yet confirmed in game for items not in your bags); items whose data isn't loaded yet are requested and
 --   read again when it arrives. Cached in ProfitCraftDB.recipeOfItem (it never changes).
 -- * Profit: the same calculation as the recipe tooltip (Profit:Evaluate); recipe details are readable for the
---   character's own professions without the profession window (PsiLab, 2026-11-14).
+--   character's own professions without the profession window (PsiLab).
 -- * Clicking a row opens On Sale's buy dialog for the cheapest listing at or under the listed price.
--- * Profit per stack (default) or per craft (setting recipesProfitMode, 2026-11-21): per stack is the profit of
+-- * Profit per stack (default) or per craft (setting recipesProfitMode): per stack is the profit of
 --   crafting one full stack of the product, as the profession window's "Per stack". The % and "pays off" (in crafts)
 --   don't change with the mode.
 

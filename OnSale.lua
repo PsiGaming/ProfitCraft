@@ -31,10 +31,10 @@ local MAX_RECHECK = 50       -- item keys per re-check of full-scan finds
 local MAX_SEARCHES = 30
 local GEAR_CLASSES = { [2] = true, [4] = true }  -- Enum.ItemClass Weapon, Armor
 -- Single items while their data isn't loaded: weapons, armour, bags and recipes (Enum.ItemClass Container 1, Recipe 9;
--- Forever API docs). 0.3.0-0.3.7 counted unloaded recipes as stackable goods (2026-11-21: recipe "finds").
+-- Forever API docs). Counted as stackable goods, unloaded recipes turned into false finds.
 local SINGLE_CLASSES = { [1] = true, [2] = true, [4] = true, [9] = true }
 -- A single item with more listings than this at or under its On Sale price is not on sale: the market price fell
--- (2026-11-21: "20x recipes at 8g that used to sell for 40g"). Not for fixed-price searches.
+-- (e.g. 20 of a recipe at 8g that used to sell for 40g). Not for fixed-price searches.
 local MAX_CHEAP_LISTINGS = 3
 local QUALITY_FILTER_NAMES = { [0] = "PoorQuality", "CommonQuality", "UncommonQuality", "RareQuality", "EpicQuality",
   "LegendaryQuality", "ArtifactQuality" }
@@ -257,8 +257,8 @@ end
 
 -- The history key's variant: 0, except for weapons and armour, whose random suffix ("of the Knight") changes the price.
 -- Those are told apart by their full name in lower case ("engraved cape of the beast"): Forever's item links don't
--- carry the suffix in the suffixID field (0.3-beta.0 read "Engraved Cape of the Beast" as having none, a scan
--- 2026-11-19). A browse result whose name is unknown or lacks the suffix uses "#<itemSuffix>". nil = can't tell yet.
+-- carry the suffix in the suffixID field (a scan's "Engraved Cape of the Beast" read as having none). A browse
+-- result whose name is unknown or lacks the suffix uses "#<itemSuffix>". nil = can't tell yet.
 function OnSale:Variant(itemID, name, itemSuffix)
   if not self:IsGear(itemID) then return 0 end
   if itemSuffix and itemSuffix ~= 0 and (not name or name == C_Item.GetItemInfo(itemID)) then
@@ -272,7 +272,7 @@ end
 -- can't be judged (a percent rule without a usual price). limit = highest price that counts (per item, or per unit
 -- of stackable goods); net = one sold at the usual price after the AH cut.
 -- Auctionator's history counts for stackable goods only: for single items (recipes, gear) its daily lows are mostly
--- one seller's asking price (2026-11-21: "a pattern listed for 600g yesterday"); they need 3 days of
+-- one seller's asking price (one pattern listed at 600g sets that day's price); they need 3 days of
 -- ProfitCraft's own history.
 function OnSale:GetLimit(itemID, variant, search)
   local stackable = self:IsStackable(itemID)
@@ -288,8 +288,7 @@ function OnSale:GetLimit(itemID, variant, search)
   local percent = (search and search.percent) or (info.stackable and Settings().onSaleReagent or Settings().onSaleGear)
   info.limit = math.floor(usual * (100 - percent) / 100)  -- whole numbers: usual * (1 - 0.8) is 1999.99.. for 10000
   info.minProfit = (search and search.minProfit) or Settings().onSaleMinProfit
-  -- Maximum profit (nil = no limit). Auto: 1.5x the character's gold (2026-11-21: "up to 50% above what the
-  -- user's gold balance is").
+  -- Maximum profit (nil = no limit). Auto: 1.5x the character's gold.
   local maxProfit = Settings().onSaleMaxProfit
   if maxProfit == -1 then
     info.maxProfit = math.floor(GetMoney() * 1.5)
@@ -305,7 +304,7 @@ local function Profit(limit, quantity, cost)
 end
 
 -- A fixed price counts as chosen; a percent rule also needs its minimum profit, and no more than the maximum: a
--- bigger "profit" is a price still being found, not a sale (2026-11-21).
+-- bigger "profit" is a price still being found, not a sale.
 local function Worth(limit, profit)
   if limit.fixed then return true end
   if profit == nil or profit < limit.minProfit then return false end
@@ -337,7 +336,7 @@ local hits = {}       -- key -> find
 local newCount = 0    -- finds since the watch started
 
 -- Finds expire this long after they were last seen (a full scan or search finding them again renews them); the
--- setting is shared with the Vendor list (2026-11-24).
+-- setting is shared with the Vendor list.
 local function ExpirySeconds() return Settings().opportunityExpiry * 60 end
 local function Live(hit) return time() - hit.seen < ExpirySeconds() end
 
@@ -378,7 +377,7 @@ end
 function OnSale:GetHit(key) return hits[key] end
 
 -- Finds: newest first by the minute (a scan's finds all arrive at once), then the biggest profit first, unknown
--- profit (fixed-price finds without history) last (2026-11-19).
+-- profit (fixed-price finds without history) last.
 -- Seconds since the newest find expired, when every find has; nil when there are live finds or none at all.
 function OnSale:ExpiredFor()
   local newest
@@ -424,8 +423,8 @@ function OnSale:Floor(levels, total)
   return levels[1] and levels[1][1]
 end
 
--- More than this share of what's listed under the On Sale price = the market moved, not a sale (the first scan,
--- 2026-11-19: prices fell since launch, so half the AH looked "on sale" against older daily prices).
+-- More than this share of what's listed under the On Sale price = the market moved, not a sale (when prices fall
+-- across the board, half the AH can look "on sale" against older daily prices).
 local MARKET_SHARE = 0.5
 
 -- Finishes the check of a stackable item from its listings (levels: { {unit price, units of other sellers}, ... }).
@@ -877,7 +876,7 @@ PC:Listen("SETTINGS_CHANGED", function(key)
 end)
 
 -- Opening the AH in Manual or Full Auto: one quick pass through the switched-on searches, at most once a minute
--- (2026-11-21: open, close and open again = one pass). Two seconds after opening, so Blizzard's own first
+-- (open, close and open again = one pass). Two seconds after opening, so Blizzard's own first
 -- search (favourites) has gone out and doesn't pause it.
 local OPEN_CHECK_EVERY = 60
 local OPEN_CHECK_DELAY = 2

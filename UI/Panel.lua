@@ -20,7 +20,7 @@ local MODE_HELP = {
 }
 
 local BANNER_HEIGHT = 44
-local FILTER_HEIGHT = 24  -- the "Profitable only" row at the top of the list (2026-11-21)
+local FILTER_HEIGHT = 24  -- the "Profitable only" row at the top of the list
 
 local frame, scrollBox, modeDropdown, statusText, toggleTab, banner, profitableBox, searchBox
 local tooltipRow  -- the row whose tooltip is showing (rebuilt when Shift is pressed or released)
@@ -32,7 +32,7 @@ local function BatchLabel(result)
   return "per " .. result.batch
 end
 
--- The sale as a breakdown (2026-11-24): sale value with its source, the AH cut (only when sold on the AH),
+-- The sale as a breakdown: sale value with its source, the AH cut (only when sold on the AH),
 -- reagents, profit; for one craft, or with Shift held for one batch (a full stack, or 10 of a product that doesn't
 -- stack).
 local function AddBreakdown(result)
@@ -117,7 +117,7 @@ end
 
 -- Opening a recipe from the list. C_TradeSkillUI.OpenRecipe did nothing for 10-20 s after the profession window
 -- opened, while a click in Blizzard's own recipe list worked at once and IsDataSourceChanging() was false (seen
--- in game, 2026-11-24). So the recipe is selected the way Blizzard's list does it: RecipeList:SelectRecipe selects
+-- in game). So the recipe is selected the way Blizzard's list does it: RecipeList:SelectRecipe selects
 -- the row, which fires the list's OnRecipeSelected event and shows the recipe (Forever source,
 -- Blizzard_ProfessionsRecipeList.lua and Blizzard_ProfessionsCrafting.lua). Crafting isn't a restricted action on
 -- Forever (no HasRestrictions in TradeSkillUIDocumentation.lua; ForeverProfit calls CraftRecipe from its own code),
@@ -188,7 +188,7 @@ local function ScanAge(t)
 end
 
 local function ScanWith()
-  return PC.Auctionator:IsAvailable() and "with Auctionator" or "with ProfitCraft's Full scan button"
+  return "with the \"ProfitCraft: Full scan\" button on top of the AH window"
 end
 
 local function OldPricesText(days)
@@ -210,7 +210,7 @@ end
 local function PriceWarning(list)
   if not PC.Auctionator:IsAvailable() and not PC.Scan:GetSnapshot() then
     return "No AH prices yet. Without Auctionator, scan the Auction House with ProfitCraft's Full scan button "
-      .. "(on the AH window)."
+      .. "(on top of the AH window)."
   end
   if #list == 0 then return nil end
   local staleDays = PC.db.settings.staleDays

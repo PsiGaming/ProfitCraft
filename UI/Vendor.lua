@@ -1,7 +1,7 @@
 -- ProfitCraft: the Vendor page of the Opportunities panel (FEATURES.md "Opportunities", DESIGN.md section 16)
 -- Listings below vendor price from the last full scan (Vendor.lua), sorted by profit, biggest first. Clicking a find
 -- uses On Sale's buy dialog (OnSale:InspectHit): it checks the live listings and offers what is still below vendor
--- price. No sound or glow (2026-11-24). The panel itself is built by UI/OnSale.lua.
+-- price. No sound or glow. The panel itself is built by UI/OnSale.lua.
 
 local _, PC = ...
 
@@ -15,7 +15,7 @@ local page, header, list, quickButton, quickStatus, detailBox, stackableBox
 
 -- Buy through On Sale's dialog: at or under one copper below the vendor price, so every unit bought earns something
 -- (the dialog checks that again before every purchase, VendorSafe). Items that don't stack: after each purchase the
--- dialog offers the next one (buyNext; 2026-11-24: "I can just spam that button").
+-- dialog offers the next one (buyNext), so one button buys them one after another.
 local function Inspect(key)
   local hit = Vendor:GetHit(key)
   if not hit then return end
@@ -29,7 +29,7 @@ local function Inspect(key)
   })
 end
 
--- Left-click (2026-11-24): show the item in Blizzard's own Buy tab, to see its real listings before buying.
+-- Left-click: show the item in Blizzard's own Buy tab, to see its real listings before buying.
 -- With an item key: AuctionHouseFrame:SelectBrowseResult, the function Blizzard's browse list calls when a row is
 -- clicked (Forever source, Blizzard_AuctionHouseFrame.lua), and the one Auctionator calls for the same purpose
 -- (Auctionator 346, Source_ModernAH/Tabs/Buying/Commodity/Mixins/Main.lua). Auctionator then clears
@@ -41,8 +41,8 @@ local function ShowInAH(key)
   local itemKey = hit.itemKey
   if itemKey and C_AuctionHouse.GetItemKeyInfo(itemKey) then
     -- Blizzard's listing panel only searches when it becomes visible (its OnShow, Blizzard_AuctionHouseItemList.lua);
-    -- SelectBrowseResult on an open one just swaps the item without a search (2026-11-24: only the first
-    -- click searched). So back to the browse view first, as Blizzard's Back button does, then select the item.
+    -- SelectBrowseResult on an open one just swaps the item without a search (only the first
+    -- click would search). So back to the browse view first, as Blizzard's Back button does, then select the item.
     if AuctionHouseFrameDisplayMode then AuctionHouseFrame:SetDisplayMode(AuctionHouseFrameDisplayMode.Buy) end
     AuctionHouseFrame:SelectBrowseResult({ itemKey = itemKey, minPrice = hit.cheapest or 0 })
     AuctionHouseFrame.displayMode = nil
@@ -58,7 +58,7 @@ local function ShowInAH(key)
   AuctionHouseFrame.SearchBar:StartSearch()
 end
 
--- Shift + left-click (2026-11-24): watch a stackable find with RapidFire, at a max of one copper below the
+-- Shift + left-click: watch a stackable find with RapidFire, at a max of one copper below the
 -- vendor price (RapidFire never pays as much as a vendor gives for it, whatever its price tolerance).
 local function WatchWithRapidFire(key)
   local hit = Vendor:GetHit(key)
@@ -120,7 +120,7 @@ local function InitRow(row, hit)
       if not found then return end
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
       GameTooltip:AddLine(found.name or PC.Items:GetName(found.itemID), 1, 1, 1)
-      -- Stacks or not, and how far (2026-11-24: "I don't have a clue if it's stackable"): items that don't
+      -- Stacks or not, and how far (the list itself doesn't show it): items that don't
       -- stack are each bought, carried and sold on their own.
       local stack = PC.Items:GetStackSize(found.itemID)
       if not stack then
@@ -158,8 +158,8 @@ local function InitRow(row, hit)
   end
   row.key = hit.key
   row.icon:SetTexture(PC.Items:GetIcon(hit.itemID) or 134400)
-  -- Orange "!": vendor price not verified (Items:IsVerifiedSellable): a warning, buying works as usual (decided
-  -- 2026-11-24: no test buys); max per purchase and "keep at least" limit what a wrong price can cost.
+  -- Orange "!": vendor price not verified (Items:IsVerifiedSellable): a warning, buying works as usual (no test
+  -- buys); max per purchase and "keep at least" limit what a wrong price can cost.
   row.name:SetText((PC.Items:IsVerifiedSellable(hit.itemID) and "" or "|cffff8000!|r ")
     .. (hit.name or PC.Items:GetName(hit.itemID)))
   if hit.unchecked then  -- quick scan, not checked (yet): cheapest price and profit per unit
@@ -225,7 +225,7 @@ end
 function VendorUI:CreatePage(parent)
   page = CreateFrame("Frame", nil, parent)
   page:SetAllPoints()
-  -- "Stackable only" (2026-11-24): hides items that don't stack (setting vendorStackableOnly; Vendor.lua).
+  -- "Stackable only": hides items that don't stack (setting vendorStackableOnly; Vendor.lua).
   stackableBox = SettingBox("vendorStackableOnly", "Stackable only", "Hide finds of items that don't stack (gear, "
     .. "bags, recipes): each one has to be bought, carried and sold on its own. When unticked, they still only show "
     .. "if each earns at least \"Single items: min profit each\" (Settings > Opportunities).")
@@ -255,7 +255,7 @@ function VendorUI:CreatePage(parent)
   quickButton:SetPoint("BOTTOMLEFT", 8, 8)
   quickButton:SetText("Quick scan")
   quickButton:SetScript("OnClick", function() PC:Call("vendor quick scan", Vendor.QuickScan, Vendor) end)
-  -- "Check top items" (2026-11-24): the quick scan's detailed checks on or off (setting quickScanDetail).
+  -- "Check top items": the quick scan's detailed checks on or off (setting quickScanDetail).
   detailBox = SettingBox("quickScanDetail", "Check top items", "After reading the whole Auction House, check the most "
     .. "promising items (Settings > Opportunities: 5, 10 or 20) for how many are below vendor price and what they cost; "
     .. "only those stay listed. Off: the scan ends after reading the AH, and every item found stays listed with its "

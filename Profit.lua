@@ -25,7 +25,7 @@ local ranked = {}     -- mode -> sorted list of results
 --   disenchantValue (ProfitCraft's disenchant estimate per item), profitDisenchant (craft, then disenchant and sell the
 --   materials: estimate x quantity x (1 - AH cut) - cost; nil when not disenchantable or not computable)
 
--- Per stack mode counts this many of a product that doesn't stack (2026-11-24: "10x yellow shirts").
+-- Per stack mode counts this many of a product that doesn't stack.
 local NON_STACK_BATCH = 10
 Profit.NON_STACK_BATCH = NON_STACK_BATCH
 
@@ -77,7 +77,7 @@ local function Evaluate(recipe, cut)
   if outputItemID then
     result.bound = PC.Items:IsBindOnPickup(outputItemID)
     result.salePrice = not result.bound and PC.Prices:GetAuctionPrice(outputItemID) or nil
-    -- Sold where it pays more: the AH after its cut, or a vendor (2026-11-24: "profit is profit").
+    -- Sold where it pays more: the AH after its cut, or a vendor.
     -- Bind-on-pickup products can only go to a vendor.
     local vendor = PC.Items:GetSellPrice(outputItemID)
     result.vendorPrice = vendor and vendor > 0 and vendor or nil

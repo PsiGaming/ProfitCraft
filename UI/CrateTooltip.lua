@@ -47,7 +47,7 @@ local function AddCrateLines(tooltip, bundles)
   end
 end
 
--- Right under the bundle list (the author, 2026-11-29): a line post-call runs as soon as a line has been added
+-- Right under the bundle list: a line post-call runs as soon as a line has been added
 -- (Forever source: Blizzard_SharedXMLGame/Tooltip/TooltipDataHandler.lua, ProcessLineData), so lines added there come
 -- straight after it. Only when the "Use:" line holds the list itself (its text contains the last bundle's name);
 -- otherwise the lines go at the bottom, after a blank line.

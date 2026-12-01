@@ -1,9 +1,13 @@
 # Brief for the next session (rewritten 2026-11-24)
 
-Read this first, then `plan/FEATURES.md` (what) and `plan/DESIGN.md` (how); `plan/WORKLOG.md` has what was done and when. Project-wide rules and Forever facts (`knowledge/forever-vs-vanilla.md`) live in the author's private notes outside this repo.
+Read this first, then `plan/FEATURES.md` (what) and `plan/DESIGN.md` (how); `plan/WORKLOG.md` has what was done and when. Project-wide rules and Forever facts live in the author's private notes outside this repo.
 
-## Newest (2026-11-29)
-- **Latest release: `0.4.0-beta.12`** (2026-11-29): the low-price fixes (browse results, reagent readings with dip protection; FEATURES.md "Prices", DESIGN.md section 19), "Cheapest fill" right under the crate's bundle list (section 18). Not yet seen in game: whether the crate line sits under the list (else it stays at the bottom), and how reagent prices behave after a few scans.
+## Newest (2026-12-01)
+- **Latest release: `0.4.0-beta.13`** (2026-12-01): the "ProfitCraft: Full scan" button on top of the AH window (forces Auctionator's full scan; stacks on Crafter's Journal's button), the 15-minute lock that also obeys Auctionator's and Crafter's Journal's saved scan times, and the cyan once-per-session summary-scan notice (WORKLOG.md). Harness (`/tmp/pcraft-test/harness.lua`, copy `harness.beta13.lua`): 548 checks + 24 without Auctionator pass. Not yet seen in game: the button's place (alone and on top of Crafter's Journal's), a click with Auctionator on its summary setting, the countdown after Crafter's Journal's scans.
+- Crafter's Journal's own scan button (in its default Auctionator scan mode) runs Auctionator's full scan, which ProfitCraft reads along with (since 0.2); not yet confirmed in game.
+
+## Earlier (2026-11-29)
+- `0.4.0-beta.12` (2026-11-29): the low-price fixes (browse results, reagent readings with dip protection; FEATURES.md "Prices", DESIGN.md section 19), "Cheapest fill" right under the crate's bundle list (section 18). Not yet seen in game: whether the crate line sits under the list (else it stays at the bottom), and how reagent prices behave after a few scans.
 - `0.4.0-beta.11` (2026-11-29): Waylaid Crate tooltips ("Cheapest fill", FEATURES.md "Tooltips", DESIGN.md section 18); the author: "looks great".
 - **Still waiting for the author** (FEATURES.md "Discussed 2026-11-29"): merchant prices per character, self-crafted reagents view (open: other professions' recipes), gear rule (build or drop). Crafting faction background: FEATURES.md "Later / maybe".
 

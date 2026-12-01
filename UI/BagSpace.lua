@@ -1,6 +1,6 @@
 -- ProfitCraft: free bag slots, split into reagent bag | normal bags
 -- Blizzard's own count on the backpack button ("Show Free Bag Space", game setting displayFreeBagSlots) is one
--- total that includes the reagent bag (seen in game, 2026-11-17). ProfitCraft shows the same total
+-- total that includes the reagent bag (seen in game). ProfitCraft shows the same total
 -- split as "(reagent|normal)", in the order the bag bar shows the bags (reagent bag on the left).
 -- Setting freeSlots (what ProfitCraft draws; Blizzard's own count is the game setting, see UI/Settings.lua):
 --   "none"     nothing

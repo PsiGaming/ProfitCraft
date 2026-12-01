@@ -6,9 +6,9 @@
 -- * the first price seen in each hour of the day (the cheapest listing of other sellers at that moment);
 -- * at the end of a day, the median of that day's hourly prices becomes the day's price;
 -- * usual price = the lower of the median of the daily prices of the last 7 days and the median of the last 2 (today's
---   so far included), once at least 3 of the last 7 days have a price (2026-11-20: "3 days in the past 7"). The 2-day part follows a price that has come down to a new regular
---   level, so it stops counting as "on sale" within about two days (2026-11-19: potions that got cheaper were
---   reported as deals); a single cheap listing barely moves it.
+--   so far included), once at least 3 of the last 7 days have a price. The 2-day part follows a price that has come down to a new regular
+--   level, so it stops counting as "on sale" within about two days (otherwise goods that got cheaper keep
+--   showing as deals); a single cheap listing barely moves it.
 -- Daily lows are not used: a search every minute sees every short-lived cheap listing, which would pull the usual
 -- price down. Kept 14 days, per ruleset key (Scan:RulesetKey).
 -- Until an item has 3 days: Auctionator's history (internal Auctionator.Database:GetPriceHistory, Auctionator 346
@@ -26,7 +26,7 @@ local RECENT_DAYS = 2
 local MIN_DAYS = 3
 local FALLBACK_CACHE_SECONDS = 600
 
--- Days and hours follow the player's local clock (2026-11-20: a day should end at local midnight, not UTC).
+-- Days and hours follow the player's local clock: a day ends at local midnight, not UTC.
 -- Day number = whole days since 1970 in local time; the offset is worked out from the clock each time (summer time).
 local function LocalOffset(now)
   local utc = date("!*t", now)

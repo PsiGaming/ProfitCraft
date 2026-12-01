@@ -4,8 +4,8 @@
 -- which has two views: Searches (on/off, edit, remove, new, paste) and Finds (click one to buy it), both scroll lists
 -- with a scroll bar; Start/Stop and the status line at the bottom.
 -- Buying: clicking a find searches that item (C_AuctionHouse.SendSearchQuery) and the dialog offers what is still at
--- or under the On Sale price; its Buy button makes the purchase call FIRST in the click (Forever blocks it otherwise,
--- knowledge file): gear C_AuctionHouse.PlaceBid(auctionID, buyout) (Blizzard's buyout does the same, Forever source
+-- or under the On Sale price; its Buy button makes the purchase call FIRST in the click (Forever blocks it
+-- otherwise): gear C_AuctionHouse.PlaceBid(auctionID, buyout) (Blizzard's buyout does the same, Forever source
 -- Blizzard_StaticPopup BUYOUT_AUCTION), stackable goods StartCommoditiesPurchase + ConfirmCommoditiesPurchase on the
 -- quote, as RapidFire. RapidFire's "keep at least" money applies.
 
@@ -60,8 +60,8 @@ end
 
 local function Budget() return GetMoney() - PC.db.rapidFire.minBalance end
 
--- Max per purchase (setting buyMaxPerPurchase; 2026-11-24, after a 2.4g purchase of an item no merchant would
--- take): Vendor and On Sale buys are capped, a bigger find is offered in parts; the Recipes panel's hits (noSpendCap)
+-- Max per purchase (setting buyMaxPerPurchase; limits what a wrong price, e.g. an item no merchant takes, can
+-- cost): Vendor and On Sale buys are capped, a bigger find is offered in parts; the Recipes panel's hits (noSpendCap)
 -- aren't. nil = no cap.
 local function SpendCap(hit)
   local cap = Settings().buyMaxPerPurchase
@@ -90,7 +90,7 @@ local function TooDear(hit, price)
 end
 
 -- One chat line per dialog when a spend limit stops a purchase (blocked) or makes it smaller than what's listed,
--- saying where to change the limit (2026-11-24).
+-- saying where to change the limit.
 local function NoteLimit(state, which, blocked)
   if state.limitNoted then return end
   state.limitNoted = true
@@ -106,8 +106,8 @@ local function NoteLimit(state, which, blocked)
   PC:Print((state.hit.prefix or "On Sale") .. ": " .. text)
 end
 
--- Vendor finds: true only when every unit costs less than a vendor pays for it, so a purchase never loses money
--- (2026-11-24). Checked right before every purchase and on the AH's quote, on top of the offer only ever
+-- Vendor finds: true only when every unit costs less than a vendor pays for it, so a purchase never loses money.
+-- Checked right before every purchase and on the AH's quote, on top of the offer only ever
 -- holding listings below vendor price. Other hits (On Sale, Recipes) have no vendor price and always pass.
 local function VendorSafe(hit, total, quantity)
   if not hit.vendorPrice then return true end
@@ -283,7 +283,7 @@ local function ReadLookup()
 end
 PC:RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", ReadLookup)
 
--- Buy next (Vendor finds of items that don't stack; 2026-11-24): the dialog stays open and asks the AH for
+-- Buy next (Vendor finds of items that don't stack): the dialog stays open and asks the AH for
 -- fresh listings, sent only once the last purchase is settled, so the next offer can't be the auction just bought.
 -- The Buy button stays greyed until that offer is there.
 -- Also stackable goods whose offer the max per purchase cut short: the next part is offered.
@@ -431,7 +431,7 @@ end
 -- vendorPrice (shown, and never bought at or above it: VendorSafe), buyNext, remove / bought (their own list);
 -- noSpendCap (Recipes: not limited by the max per purchase, SpendCap).
 function OnSale:InspectHit(hit)
-  -- During a quick scan buying is allowed (2026-11-24: a find is gone if you can't react at once); the scan
+  -- During a quick scan buying is allowed (a find is gone if you can't react at once); the scan
   -- sends nothing new while this dialog is open (Vendor.lua, Request). Only a find without an item key would need a
   -- browse search, which would replace the browse results the scan is still reading.
   if PC.Vendor:IsQuickScanning() and not hit.itemKey then
@@ -754,7 +754,7 @@ local function CreateEditView(parent)
     end
   end)
   editFields.quality = quality
-  -- The search's own rule (2026-11-19): a percent below the usual price, or a fixed price.
+  -- The search's own rule: a percent below the usual price, or a fixed price.
   y = y - 34
   Label(editView, "Find", 10, y - 4)
   local ruleDrop = CreateFrame("DropdownButton", nil, editView, "WowStyle1DropdownTemplate")
@@ -1080,7 +1080,7 @@ PC.AHTabs:Register({
 -- pulses after a new find for GLOW_SECONDS, or until the mouse is over the AH window, the panel or the buy dialog.
 ---------------------------------------------------------------------------
 
-local GLOW_SECONDS = 5  -- 2026-11-24: stop by itself instead of pulsing until the panel is looked at
+local GLOW_SECONDS = 5  -- stop by itself instead of pulsing until the panel is looked at
 local glow
 
 local function StopGlow()

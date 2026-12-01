@@ -23,9 +23,9 @@ local DEFAULT_SETTINGS = {
   onSaleInterval = 10,  -- On Sale: seconds between two searches
   onSaleSound = true,   -- On Sale: sound on each new find
   onSaleGlow = true,    -- On Sale: screen glow on a new find, 5 s or until the mouse is over the AH or the panel
-  summaryScanWarning = true,  -- raid-warning style notice when Auctionator runs a summary scan (Scan.lua)
+  summaryScanWarning = true,  -- chat notice when Auctionator runs a summary scan, once per session (Scan.lua)
   onSaleMode = "off",         -- On Sale Finder: "off", "manual" (alerts only for the user's searches) or "auto" (the
-                              -- whole AH, experimental); off by default (the author tests it before it's on for everyone)
+                              -- whole AH, experimental); off by default until it's tested
   historyReminder = true,     -- On Sale: chat line after a full scan while price history is under 3 of 7 days
   recipesProfitMode = "stack",  -- Recipes panel at the AH: profit per "stack" or per "craft" (UI/AHRecipes.lua)
   recipesHideKnown = false,  -- Recipes panel at the AH: hide recipes the character knows (UI/AHRecipes.lua)
@@ -48,7 +48,7 @@ upgrades[2] = function(db)
   db.settings.reagentBagFreeSlots = nil
 end
 
--- 0.3.8: On Sale's defaults went from 65% / 40% to 70% / 45% (2026-11-21); settings still at the old
+-- 0.3.8: On Sale's defaults went from 65% / 40% to 70% / 45%; settings still at the old
 -- defaults move along (a deliberate 65% or 40% can't be told from the default and moves too).
 upgrades[3] = function(db)
   if type(db.settings) ~= "table" then return end
@@ -62,7 +62,7 @@ upgrades[3] = function(db)
   end
 end
 
--- 0.3.9: the On Sale Finder checkbox became a mode (2026-11-21): ticked -> Full Auto, unticked -> Off.
+-- 0.3.9: the On Sale Finder checkbox became a mode: ticked -> Full Auto, unticked -> Off.
 upgrades[4] = function(db)
   if type(db.settings) ~= "table" then return end
   if db.settings.onSaleEnabled ~= nil then
@@ -107,7 +107,7 @@ PC:RegisterEvent("ADDON_LOADED", function(name)
   -- seconds between checks of each item, sound, buy key.
   local rapidFire = type(db.rapidFire) == "table" and db.rapidFire or {}
   rapidFire.items = type(rapidFire.items) == "table" and rapidFire.items or {}
-  rapidFire.minBalance = rapidFire.minBalance or 5000  -- 50s on a fresh install (2026-11-24)
+  rapidFire.minBalance = rapidFire.minBalance or 5000  -- 50s on a fresh install
   rapidFire.interval = rapidFire.interval or 5
   if rapidFire.sound == nil then rapidFire.sound = true end
   rapidFire.key = rapidFire.key or "SPACE"

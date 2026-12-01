@@ -1,7 +1,6 @@
 -- ProfitCraft: Vendor finds (FEATURES.md "Opportunities", DESIGN.md section 16)
 -- Every full scan (and every quick scan, below) is checked for listings of other sellers that cost less than a vendor
--- pays for them (seen
--- 2026-11-24: 10 yellow shirts at 4s 99c that vendor for 5s each). Works whatever the On Sale mode is. The list is
+-- pays for them (e.g. shirts listed at 4s 99c that vendor for 5s each). Works whatever the On Sale mode is. The list is
 -- replaced by each full scan, kept in memory only (not cleared when the AH closes). No sound or glow; one chat line
 -- per scan with finds.
 -- Vendor price: what a vendor pays for one item (C_Item.GetItemInfo, 11th value; 0 = vendors don't buy it).
@@ -23,8 +22,7 @@ local pending     -- the last scan's collector while listings of unloaded items 
 
 local function Changed() PC:Send("VENDOR_CHANGED") end
 
--- Finds expire a while after their scan (setting, 10 min to 4 h; 2026-11-24); the next full scan brings fresh
--- ones.
+-- Finds expire a while after their scan (setting, 10 min to 4 h); the next full scan brings fresh ones.
 local function ExpirySeconds() return PC.db.settings.opportunityExpiry * 60 end
 
 function Vendor:IsExpired()
@@ -50,7 +48,7 @@ PC:Listen("SETTINGS_CHANGED", function(key)
   ScheduleExpiry()
 end)
 
--- Filters (2026-11-24: "no way I'm buying 188 individual items and vendoring them all"): items that don't
+-- Filters (buying and vendoring hundreds of single items isn't worth it): items that don't
 -- stack are each bought, carried and sold on their own, so they only count when each one earns at least the
 -- "Single items: min profit each" setting (vendorMinSingleProfit), and not at all with "Stackable only"
 -- (vendorStackableOnly, checkbox on the Vendor page). Stackable goods always pass. Stack size from the item data;
@@ -87,8 +85,8 @@ end)
 
 -- Finds sorted by profit, biggest first, then by name; none once they have expired; without those the filters hide
 -- (the second value: how many are hidden). While a quick scan runs, its unchecked finds (`unchecked`: only the
--- cheapest price is known; `profit` is per unit) come after the checked ones, by profit per unit (2026-11-24:
--- to react to something good while the scan still runs).
+-- cheapest price is known; `profit` is per unit) come after the checked ones, by profit per unit (so
+-- something good can be acted on while the scan still runs).
 function Vendor:GetHits()
   if self:IsExpired() then return {}, 0 end
   local list, hidden = {}, 0
@@ -200,8 +198,8 @@ function Collector:EndCheck(key)
   if entry and entry.unchecked then Checked(entry) end
 end
 
--- Quick scan, at its end: what is still unchecked goes (2026-11-24: a profit per unit without a quantity is
--- no use once the scan is done).
+-- Quick scan, at its end: what is still unchecked goes (a profit per unit without a quantity is no use once the
+-- scan is done).
 function Collector:DropUnchecked()
   for key, entry in pairs(self.keys) do
     if entry.unchecked then
@@ -279,7 +277,7 @@ function Collector:Publish()
   ScheduleExpiry()
 end
 
--- One chat line per scan with finds (2026-11-24: no spam, just how many and the possible profit); nothing
+-- One chat line per scan with finds (no spam, just how many and the possible profit); nothing
 -- when there are none.
 local function Summary()
   local count, checked, profit = 0, 0, 0
@@ -331,7 +329,7 @@ PC:Listen("ITEM_DATA_CHANGED", function()
 end)
 
 ---------------------------------------------------------------------------
--- Quick scan (2026-11-24): a Vendor check without a full scan, modelled on Auctionator's summary scan
+-- Quick scan: a Vendor check without a full scan, modelled on Auctionator's summary scan
 -- (Auctionator 346, Source_ModernAH/IncrementalScan/Mixins/Frame.lua; read for the approach, no code copied): one
 -- browse search with no filters, then "more results" until the game has sent them all. Every request waits until
 -- the AH's throttle says it may be sent (C_AuctionHouse.IsThrottledMessageSystemReady, resumed on
@@ -377,7 +375,7 @@ local function Stop(message)
 end
 
 -- Sends `fn(...)` as soon as the AH's throttle allows, marked as ProfitCraft's own request (OnSale.Send), and
--- expects an answer within ANSWER_TIMEOUT. While the buy dialog is open (buying during a scan; 2026-11-24)
+-- expects an answer within ANSWER_TIMEOUT. While the buy dialog is open (buying during a scan)
 -- nothing new is sent, so the dialog's own search goes first; the scan carries on about a second after it closes.
 local function Request(q, fn, ...)
   local args = { n = select("#", ...), ... }
@@ -423,8 +421,8 @@ end)
 
 local NextCandidate  -- defined below
 
--- A candidate: an item listed cheaper than a vendor pays. It goes straight into the list, unchecked (decided
--- 2026-11-24: to react to something good while the scan still runs). Gear whose name isn't known yet can't be told
+-- A candidate: an item listed cheaper than a vendor pays. It goes straight into the list, unchecked (so
+-- something good can be acted on while the scan still runs). Gear whose name isn't known yet can't be told
 -- apart by suffix and is left out, as elsewhere.
 local function AddCandidate(q, row, sell)
   local key = row.itemKey
@@ -476,7 +474,7 @@ local function ContinueBrowse(q)
     q.phase, q.next = "check", 0
     return NextCandidate(q)
   end
-  -- Only the most promising candidates are checked (2026-11-24: checking all 171 took about as long as a full
+  -- Only the most promising candidates are checked (checking all of them can take about as long as a full
   -- scan): ranked by what they could earn at most, profit per unit x units listed; how many: the "Quick scan checks"
   -- setting.
   -- Candidates the filters would hide aren't worth a check.
@@ -563,8 +561,8 @@ local function ReadItems(q, candidate, itemKey)
   local name = info and info.itemName
   local variant = PC.OnSale:Variant(itemKey.itemID, name, itemKey.itemSuffix)
   if variant == nil then return end
-  -- A row's buyoutAmount is the price of ONE item, and the row stands for `quantity` such items (a screenshot,
-  -- 2026-11-24: Blizzard's list showed Small Blue Pouch, which doesn't stack, as "2s 49c, 22"; Blizzard's Buy button
+  -- A row's buyoutAmount is the price of ONE item, and the row stands for `quantity` such items (seen in
+  -- game: Blizzard's list showed Small Blue Pouch, which doesn't stack, as "2s 49c, 22"; Blizzard's Buy button
   -- pays one row's buyoutAmount, Blizzard_AuctionHouseFrame.lua). Counted as the row's total, almost every row would
   -- look like a find.
   for i = 1, C_AuctionHouse.GetNumItemSearchResults(itemKey) or 0 do
@@ -579,7 +577,7 @@ local function ReadItems(q, candidate, itemKey)
 end
 
 -- Either kind of answer is taken for the current candidate, whatever it was expected to be: an answer of the other
--- kind would otherwise only end after ANSWER_TIMEOUT (2026-11-24: the checks took far too long).
+-- kind would otherwise only end after ANSWER_TIMEOUT, and the checks would take far too long.
 for _, event in ipairs({ "COMMODITY_SEARCH_RESULTS_UPDATED", "COMMODITY_SEARCH_RESULTS_ADDED" }) do
   PC:RegisterEvent(event, function(itemID)
     local q = quick

@@ -1,7 +1,7 @@
 -- ProfitCraft: trainer and recipe item tooltips
 -- Adds what a recipe costs to craft and what its product earns, so you can decide whether a recipe is worth
 -- training, learning or selling. Shown when hovering a recipe at a trainer and on recipe items (bags, AH, links).
--- Forever facts (PsiLab, 2026-11-14): a trainer service's tooltip data is of type Spell with the recipe ID as
+-- Forever facts (PsiLab): a trainer service's tooltip data is of type Spell with the recipe ID as
 -- its id; a recipe item's tooltip data has an ItemSpellTriggerLearn line whose spellID is the recipe ID; recipe
 -- details can be read with no profession window open (for the character's own professions).
 
@@ -9,7 +9,7 @@ local _, PC = ...
 
 local LEARN_LINE = Enum.TooltipDataLineType and Enum.TooltipDataLineType.ItemSpellTriggerLearn or 38
 local RECIPE_ITEM_CLASS = Enum.ItemClass and Enum.ItemClass.Recipe or 9
--- Profit as a percentage of the reagent cost, e.g. "(+48%) ", to compare recipes' efficiency (2026-11-20).
+-- Profit as a percentage of the reagent cost, e.g. "(+48%) ", to compare recipes' efficiency.
 -- Goes left of the amount, so the right-aligned money values stay lined up. Nothing when the cost is unknown or zero.
 local function Percent(profit, cost)
   if not (profit and cost and cost > 0) then return "" end

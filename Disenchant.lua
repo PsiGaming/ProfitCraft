@@ -1,7 +1,7 @@
 -- ProfitCraft: disenchant estimate
 -- What disenchanting one item is worth on average, from ProfitCraft's own table priced with AH prices
 -- (DESIGN.md section 12). The table is keyed by quality, armor/weapon and item level.
--- Sources (2026-11-13): the Classic disenchanting tables (Warcraft Wiki "Disenchanting tables", matching
+-- Sources: the Classic disenchanting tables (Warcraft Wiki "Disenchanting tables", matching
 -- foreverdb.net's "Classic data"), checked row by row against two addons' Classic tables; where they differ,
 -- the majority is used. Item level, not required level: the Forever client's own table is ordered by item
 -- level (forevermastery.com). The odds are not yet confirmed for Forever, so the value is shown as an estimate.
@@ -25,7 +25,7 @@ local SMALL_BRILLIANT, LARGE_BRILLIANT = 14343, 14344
 local NEXUS_CRYSTAL = 20725
 
 -- 3 lesser essences combine into 1 greater, and 1 greater splits into 3 lesser (both confirmed in the
--- Forever client's item data on foreverdb.net, 2026-11-13). lesser -> greater.
+-- Forever client's item data on foreverdb.net). lesser -> greater.
 local ESSENCE_PAIRS = {
   [LESSER_MAGIC] = GREATER_MAGIC, [LESSER_ASTRAL] = GREATER_ASTRAL, [LESSER_MYSTIC] = GREATER_MYSTIC,
   [LESSER_NETHER] = GREATER_NETHER, [LESSER_ETERNAL] = GREATER_ETERNAL,
