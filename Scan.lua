@@ -85,7 +85,7 @@ local function LiveBrowse(rows)
     local itemID = row.itemKey and row.itemKey.itemID
     if itemID and PC.db.recipeItems[itemID] and row.minPrice and (row.totalQuantity or 0) > 0 then
       PC.Prices:NoteCheapest(itemID, row.minPrice)
-      local sale = PC.Prices:GetAuctionPrice(itemID)
+      local sale = PC.Prices:GetCurrentPrice(itemID)
       if not sale or row.minPrice < sale then
         StoreLive(itemID, { [row.minPrice] = row.totalQuantity }, row.totalQuantity, true, "browse")
       end
@@ -98,8 +98,11 @@ end
 PC:RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", function() LiveBrowse(C_AuctionHouse.GetBrowseResults()) end)
 PC:RegisterEvent("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", function(added) LiveBrowse(added) end)
 
+-- A single-item search shows that item's whole market, so every item searched also goes into the price history
+-- (History.lua): stackable goods at their floor without crumbs (OnSale:Floor), others at the cheapest listing of
+-- another seller. Browse results (cheapest price only, the kind a summary scan gives) don't: they catch short dips.
 local function LiveCommodity(itemID)
-  if not (PC.db and itemID and PC.db.recipeItems[itemID]) then return end
+  if not (PC.db and itemID) then return end
   local byPrice, own = {}, 0
   for i = 1, C_AuctionHouse.GetNumCommoditySearchResults(itemID) or 0 do
     local result = C_AuctionHouse.GetCommoditySearchResultInfo(itemID, i)
@@ -114,22 +117,34 @@ local function LiveCommodity(itemID)
   -- All units listed (the results may come in pages; the crumb limit needs the whole market).
   local total = C_AuctionHouse.GetCommoditySearchResultsQuantity
     and (C_AuctionHouse.GetCommoditySearchResultsQuantity(itemID) or 0) - own or 0
-  StoreLive(itemID, byPrice, total, false, "commodity")
+  local levels, units = {}, 0
+  for price, quantity in pairs(byPrice) do
+    levels[#levels + 1] = { price, quantity }
+    units = units + quantity
+  end
+  if #levels > 0 then PC.History:Record(itemID, 0, PC.OnSale:Floor(levels, math.max(total, units))) end
+  if PC.db.recipeItems[itemID] then StoreLive(itemID, byPrice, total, false, "commodity") end
 end
 
 -- Items that aren't commodities: a row's buyoutAmount is the price of one item and the row stands for `quantity`
--- of them (seen in game).
+-- of them (seen in game). Gear's history is per random suffix (OnSale:Variant, from the item key's name).
 local function LiveItems(itemKey)
   local itemID = itemKey and itemKey.itemID
-  if not (PC.db and itemID and PC.db.recipeItems[itemID]) then return end
-  local byPrice = {}
+  if not (PC.db and itemID) then return end
+  local byPrice, cheapest = {}, nil
   for i = 1, C_AuctionHouse.GetNumItemSearchResults(itemKey) or 0 do
     local result = C_AuctionHouse.GetItemSearchResultInfo(itemKey, i)
     if result and result.buyoutAmount and not result.containsOwnerItem then
       byPrice[result.buyoutAmount] = (byPrice[result.buyoutAmount] or 0) + (result.quantity or 1)
+      if not cheapest or result.buyoutAmount < cheapest then cheapest = result.buyoutAmount end
     end
   end
-  StoreLive(itemID, byPrice, 0)
+  if cheapest then
+    local info = C_AuctionHouse.GetItemKeyInfo and C_AuctionHouse.GetItemKeyInfo(itemKey)
+    local variant = PC.OnSale:Variant(itemID, info and info.itemName, itemKey.itemSuffix)
+    if variant ~= nil then PC.History:Record(itemID, variant, cheapest) end
+  end
+  if PC.db.recipeItems[itemID] then StoreLive(itemID, byPrice, 0) end
 end
 
 for _, event in ipairs({ "COMMODITY_SEARCH_RESULTS_UPDATED", "COMMODITY_SEARCH_RESULTS_ADDED" }) do
@@ -201,20 +216,21 @@ local function Finish()
     table.sort(forms)
     PC:Print("debug: sellers named like you: " .. (#forms > 0 and table.concat(forms, ", ") or "none"))
   end
-  PC:Send("PRICES_CHANGED")
-  PC:Send("SCAN_CHANGED")
+  -- The price history first (every mode; On Sale's finds only when it's on), so the recalculation below already
+  -- uses today's prices in the usual prices.
   if r.collector and not r.collector.failed then PC:Call("On Sale scan", r.collector.Finish, r.collector) end
   if r.vendor and not r.vendor.failed then PC:Call("Vendor scan", r.vendor.Finish, r.vendor) end
   PC:Call("scan days", function()
-    if PC.OnSale:GetMode() == "off" then return end  -- price history belongs to the On Sale Finder
     PC.History:NoteScanDay()
     local days = PC.History:ScanDaysInWeek()
-    if days < PC.History.MIN_DAYS and PC.db.settings.historyReminder then
+    if days < PC.History.MIN_DAYS and PC.db.settings.historyReminder and PC.OnSale:GetMode() ~= "off" then
       PC:Print(string.format("%sPrice history: full scans on %d of the last 7 days. Gear, recipes and other single items "
         .. "need ProfitCraft's own prices on %d different days.|r", NOTICE_COLOR, days, PC.History.MIN_DAYS))
     end
     PC:Send("ONSALE_STATUS")
   end)
+  PC:Send("PRICES_CHANGED")
+  PC:Send("SCAN_CHANGED")
 end
 
 -- Adds one listing (index into the game's scan list) to the snapshot being built. A listing of a recipe item that
@@ -329,8 +345,8 @@ PC:RegisterEvent("REPLICATE_ITEM_LIST_UPDATE", function()
   reading.own, reading.first = own, first
   reading.items, reading.ownForms, reading.ownSkipped = {}, {}, 0
   reading.pending, reading.pendingCount = {}, 0
-  -- On Sale's finds and price history only with the On Sale Finder on (Manual or Full Auto).
-  reading.collector = PC.OnSale and PC.OnSale:GetMode() ~= "off" and PC.OnSale:NewScanCollector() or nil
+  -- Price history from every full scan; On Sale's finds only with the On Sale Finder on (Manual or Full Auto).
+  reading.collector = PC.OnSale and PC.OnSale:NewScanCollector() or nil
   reading.vendor = PC.Vendor:NewScanCollector()  -- Vendor finds: every full scan (Opportunities, 0.4.0)
   ReadBatch()
 end)

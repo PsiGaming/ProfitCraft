@@ -2,8 +2,13 @@
 -- The one place that answers "what does item X cost / sell for?" (DESIGN.md sections 5 and 9).
 -- AH prices come from ProfitCraft's scan snapshot (Scan.lua) when it is at least as recent as Auctionator's price,
 -- else from Auctionator.
--- * Sale price = the cheapest level of the snapshot or the newer AH search, after the crumb limit: price levels
---   holding less than crumbPercent % of all units listed are ignored for stackable items.
+-- * Today's price (GetCurrentPrice) = the cheapest level of the snapshot or the newer AH search, after the crumb
+--   limit: price levels holding less than crumbPercent % of all units listed are ignored for stackable items.
+-- * Sale price, the "usual price" shown everywhere (GetAuctionPrice) = the lower of today's price and the price
+--   history's usual price (History.lua: the lower of the 7-day and 2-day medians of daily prices, 3 days needed;
+--   stackable goods may use Auctionator's history meanwhile). You can't sell above today's cheapest listing, and a
+--   short pump doesn't make the usual price; a real rise counts within about two days. Without enough history:
+--   today's price; with nothing listed today: the usual price. Gear has its history per random suffix.
 -- * Reagent cost = a per-unit price from the readings (below) times the quantity, but never less than buying that
 --   quantity from the latest listings, cheapest first (reagents can be bought by quantity on Forever). No crumb
 --   limit: the readings do that job. Until an item has a reading: the old rule, the listings after the crumb limit.
@@ -59,12 +64,33 @@ local function ScanLevels(itemID, mode)
 end
 
 -- AH price per item in copper (what a sale fetches) and its source; or nil.
-function Prices:GetAuctionPrice(itemID)
+function Prices:GetCurrentPrice(itemID)
   local levels = ScanLevels(itemID)
   if levels then return levels[1][1], "scan" end
   local price = PC.Auctionator:GetAuctionPrice(itemID)
   if price then return price, "Auctionator" end
   return nil
+end
+
+-- name: the item's full name for gear (it carries the random suffix, e.g. from a bag item's link); without it the
+-- item's base name is used, right for crafted gear. Returns the price and where it came from: "usual" (own history),
+-- "usual-auctionator" (Auctionator's history, stackable goods while ours is short), "scan" (today's listings),
+-- "history" (gear: its own newest daily price) or "Auctionator" (Auctionator's last price); nil when nothing is known.
+-- Gear: Auctionator's price mixes every random suffix of the item (one price per item ID on Forever), so the suffix's
+-- own newest price comes first.
+function Prices:GetAuctionPrice(itemID, name)
+  local now, source = self:GetCurrentPrice(itemID)
+  local variant = PC.OnSale:Variant(itemID, name or (C_Item.GetItemInfo(itemID)))
+  if variant == nil then return now, source end  -- gear whose name isn't loaded yet: no history to look up
+  if variant ~= 0 and source ~= "scan" then
+    local newest = PC.History:GetDays(itemID, variant)[1]
+    if newest then now, source = newest[2], "history" end
+  end
+  local usual, usualSource = PC.History:GetUsual(itemID, variant, PC.OnSale:IsStackable(itemID))
+  if usual and (not now or usual <= now) then
+    return usual, usualSource == "own" and "usual" or "usual-auctionator"
+  end
+  return now, source
 end
 
 -- How each price source is named on screen, in front of a reagent's price: "(Vend)" / "(AH)".

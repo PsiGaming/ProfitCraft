@@ -960,10 +960,13 @@ function OnSale:CoveringSearch(itemID, name, quality, parsed)
   return nil
 end
 
+-- With On Sale off the collector only records the price history (ProfitCraft's usual prices need it whatever the mode):
+-- no finds.
 function OnSale:NewScanCollector()
-  local manual = OnSale:GetMode() == "manual"
-  return setmetatable({ keys = {}, gear = {}, manual = manual, searches = manual and OnSale:ParsedSearches() or nil },
-    Collector)
+  local mode = OnSale:GetMode()
+  local manual = mode == "manual"
+  return setmetatable({ keys = {}, gear = {}, manual = manual, historyOnly = mode == "off",
+    searches = manual and OnSale:ParsedSearches() or nil }, Collector)
 end
 
 -- Every listing goes into the price history; with Manual mode only listings a search covers can become finds, judged
@@ -988,7 +991,9 @@ function Collector:Add(index, itemID, unitPrice, count, name, quality)
   local entry = self.keys[key]
   if not entry then
     local search, limit = nil, nil
-    if self.manual then
+    if self.historyOnly then
+      limit = nil
+    elseif self.manual then
       search = OnSale:CoveringSearch(itemID, name, quality, self.searches)
       limit = search and OnSale:GetLimit(itemID, variant, search)
     else

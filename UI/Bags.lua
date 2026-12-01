@@ -47,7 +47,9 @@ local function BuildList()
     local disenchant = PC.Disenchant:GetValue(entry.itemID, entry.link)
     if disenchant then
       entry.disenchant = disenchant
-      entry.auction = not entry.bound and PC.Prices:GetAuctionPrice(entry.itemID) or nil
+      -- The link's name carries a random suffix, which has its own price history.
+      local name = entry.link and entry.link:match("|h%[(.-)%]|h")
+      entry.auction = not entry.bound and PC.Prices:GetAuctionPrice(entry.itemID, name) or nil
       local sell = PC.Items:GetSellPrice(entry.itemID)
       entry.vendor = (sell and sell > 0) and sell or nil
       local options = {

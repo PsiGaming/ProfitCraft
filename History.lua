@@ -14,6 +14,13 @@
 -- Until an item has 3 days: Auctionator's history (internal Auctionator.Database:GetPriceHistory, Auctionator 346
 -- Source/Database/Mixin.lua), but only when the caller allows it (not for weapons and armour, whose random suffixes
 -- Auctionator mixes); those wait.
+--
+-- Where it's kept: the companion addon ProfitCraft_History (same zip) has only a saved file,
+-- ProfitCraftHistoryDB = { version, history = { [ruleset key] = { [key] = entry } }, scanDays = { [ruleset key] =
+-- { [day] = true } } }, so the history (megabytes) stays out of ProfitCraft's settings file. It loads right after
+-- ProfitCraft (its .toc: Dependencies: ProfitCraft); its ADDON_LOADED attaches it. History kept in ProfitCraftDB
+-- (versions before 0.4.0-beta.14) is moved into it then and deleted from ProfitCraftDB (Migrate). Without the
+-- companion (not installed or switched off), the history stays in ProfitCraftDB as before.
 
 local _, PC = ...
 
@@ -25,6 +32,24 @@ local USUAL_DAYS = 7     -- only days within the last 7 count (today included); 
 local RECENT_DAYS = 2
 local MIN_DAYS = 3
 local FALLBACK_CACHE_SECONDS = 600
+local COMPANION = "ProfitCraft_History"
+
+local attached  -- ProfitCraftHistoryDB once the companion has loaded
+
+-- The tables history and scan days live in: the companion's, else ProfitCraftDB's.
+local function HistoryRoot()
+  if attached then return attached.history end
+  PC.db.history = type(PC.db.history) == "table" and PC.db.history or {}
+  return PC.db.history
+end
+
+local function ScanDaysRoot()
+  if attached then return attached.scanDays end
+  PC.db.scanDays = type(PC.db.scanDays) == "table" and PC.db.scanDays or {}
+  return PC.db.scanDays
+end
+
+function History:IsSeparate() return attached ~= nil end
 
 -- Days and hours follow the player's local clock: a day ends at local midnight, not UTC.
 -- Day number = whole days since 1970 in local time; the offset is worked out from the clock each time (summer time).
@@ -54,7 +79,7 @@ function History:Key(itemID, variant)
 end
 
 local function Store(create)
-  local all = PC.db.history
+  local all = HistoryRoot()
   local key = PC.Scan:RulesetKey()
   if not all[key] and create then all[key] = {} end
   return all[key]
@@ -163,7 +188,7 @@ end
 
 -- Days with a full scan read (Scan.lua), per ruleset key; for the "3 of the last 7 days" notice.
 function History:NoteScanDay()
-  local all = PC.db.scanDays
+  local all = ScanDaysRoot()
   local key = PC.Scan:RulesetKey()
   all[key] = all[key] or {}
   all[key][Today()] = true
@@ -174,7 +199,7 @@ end
 
 -- Number of the last 7 days (today included) with a full scan.
 function History:ScanDaysInWeek()
-  local days = PC.db.scanDays[PC.Scan:RulesetKey()] or {}
+  local days = ScanDaysRoot()[PC.Scan:RulesetKey()] or {}
   local count = 0
   for day in pairs(days) do
     if day > Today() - USUAL_DAYS then count = count + 1 end
@@ -191,14 +216,120 @@ function History:Count()
   return count
 end
 
--- Drops items not seen for KEEP_DAYS, at login.
-PC:Listen("DATA_READY", function()
+---------------------------------------------------------------------------
+-- The companion's file, and moving the old history into it
+---------------------------------------------------------------------------
+
+-- One item's history found in both places (only if a move wasn't saved and the companion's file was): days the
+-- companion lacks are added, and the samples of the newer day win (the older day's become that day's price).
+local function MergeEntry(into, from)
+  into.d, into.s = type(into.d) == "table" and into.d or {}, type(into.s) == "table" and into.s or {}
+  from.d, from.s = type(from.d) == "table" and from.d or {}, type(from.s) == "table" and from.s or {}
+  if (from.t or 0) > (into.t or 0) then Roll(into, from.t) elseif (into.t or 0) > (from.t or 0) then Roll(from, into.t) end
+  for hour, price in pairs(from.s) do
+    if into.s[hour] == nil then into.s[hour] = price end
+  end
+  for day, price in pairs(from.d) do
+    if into.d[day] == nil then into.d[day] = price end
+  end
+end
+
+local movedCount  -- set when Migrate moved something: the login alert asks for a /reload
+
+-- Moves ProfitCraftDB.history and .scanDays (versions before 0.4.0-beta.14) into the companion's file, checks that
+-- every item and scan day arrived, then deletes them from ProfitCraftDB. The game writes both files on /reload or
+-- logout; until then the old copy is still in ProfitCraft's file on disk, so nothing can be lost (a crash before
+-- that: the move simply runs again at the next login). If the check fails, nothing is deleted and the error is
+-- logged.
+local function Migrate()
+  local oldHistory = type(PC.db.history) == "table" and PC.db.history or nil
+  local oldDays = type(PC.db.scanDays) == "table" and PC.db.scanDays or nil
+  if not oldHistory and not oldDays then return end
+  local moved = 0
+  for ruleset, store in pairs(oldHistory or {}) do
+    if type(store) == "table" then
+      local target = attached.history[ruleset] or {}
+      attached.history[ruleset] = target
+      for key, entry in pairs(store) do
+        if type(entry) == "table" then
+          if target[key] then MergeEntry(target[key], entry) else target[key] = entry end
+          moved = moved + 1
+        end
+      end
+    end
+  end
+  for ruleset, days in pairs(oldDays or {}) do
+    if type(days) == "table" then
+      local target = attached.scanDays[ruleset] or {}
+      attached.scanDays[ruleset] = target
+      for day, seen in pairs(days) do
+        if seen then target[day] = true end
+      end
+    end
+  end
+  for ruleset, store in pairs(oldHistory or {}) do
+    for key, entry in pairs(type(store) == "table" and store or {}) do
+      if type(entry) == "table" and not (attached.history[ruleset] and attached.history[ruleset][key]) then
+        PC:ReportError("history move", "item " .. tostring(key) .. " didn't arrive; the old history is kept")
+        return
+      end
+    end
+  end
+  for ruleset, days in pairs(oldDays or {}) do
+    for day, seen in pairs(type(days) == "table" and days or {}) do
+      if seen and not (attached.scanDays[ruleset] and attached.scanDays[ruleset][day]) then
+        PC:ReportError("history move", "a scan day didn't arrive; the old history is kept")
+        return
+      end
+    end
+  end
+  PC.db.history, PC.db.scanDays = nil, nil
+  movedCount = moved
+end
+
+-- The companion's ADDON_LOADED (right after ProfitCraft's): its saved file is there now.
+PC:RegisterEvent("ADDON_LOADED", function(name)
+  if name ~= COMPANION or not PC.db then return end
+  local db = type(ProfitCraftHistoryDB) == "table" and ProfitCraftHistoryDB or {}
+  db.version = db.version or 1
+  db.history = type(db.history) == "table" and db.history or {}
+  db.scanDays = type(db.scanDays) == "table" and db.scanDays or {}
+  ProfitCraftHistoryDB = db
+  attached = db
+  Migrate()
+end)
+
+-- A noticeable block in the chat: the move is only saved by a /reload (or logging out).
+local function MigrationAlert(moved)
+  local bar = "|cffffd100==================================================|r"
+  print(bar)
+  print(string.format("|cffffd100ProfitCraft: price history moved to its own file (ProfitCraft_History), %d items.|r",
+    moved))
+  print("|cffff3030>>> Type /reload now to save the move. <<<|r")
+  print("|cffffd100Until then the old copy stays in ProfitCraft's settings file. Logging out normally saves it too.|r")
+  print(bar)
+end
+
+-- At login: drops items not seen for KEEP_DAYS; then the move's alert, or a note that the companion is missing.
+-- Both a few seconds after login, so they aren't lost among other addons' login messages.
+local LOGIN_MESSAGE_DELAY = 5
+PC:RegisterEvent("PLAYER_LOGIN", function()
   local cutoff = Today() - KEEP_DAYS
-  for _, store in pairs(PC.db.history) do
+  for _, store in pairs(HistoryRoot()) do
     for key, entry in pairs(store) do
       local newest = entry.t or 0
       for day in pairs(entry.d or {}) do newest = math.max(newest, day) end
       if newest <= cutoff then store[key] = nil end
     end
   end
+  local moved = movedCount
+  movedCount = nil
+  C_Timer.After(LOGIN_MESSAGE_DELAY, function()
+    if moved then
+      MigrationAlert(moved)
+    elseif not attached then
+      PC:Print("ProfitCraft History isn't loaded, so the price history stays in ProfitCraft's own settings file. "
+        .. "Enable \"ProfitCraft History\" in the AddOns list (it comes with ProfitCraft).")
+    end
+  end)
 end)

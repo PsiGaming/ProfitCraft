@@ -12,6 +12,7 @@ local DEFAULT_SETTINGS = {
   panelShown = true,    -- side panel open next to the profession window
   profitableOnly = false, -- side panel: list only recipes with a known profit above 0 (in the chosen mode)
   tooltipDisenchant = false, -- disenchant estimate line in item tooltips (off by default, as in Auctionator)
+  tooltipPrice = true,  -- usual AH price and vendor price in item tooltips (UI/Tooltip.lua)
   freeSlots = "none",   -- ProfitCraft's free bag slot count: "none", "reagent" or "backpack" (UI/BagSpace.lua)
   staleDays = 2,        -- side panel warns when AH prices are this many days old; 0 = off
   moneyWindow = false,  -- currencies bar shown (UI/MoneyWindow.lua)
@@ -114,13 +115,13 @@ PC:RegisterEvent("ADDON_LOADED", function(name)
   rapidFire.tolerance = rapidFire.tolerance or 0  -- % above the max a purchase may cost on average if the price moved
   db.rapidFire = rapidFire
   -- On Sale (OnSale.lua, DESIGN.md section 13), account-wide: the searches { id, name, term, on } (term in Auctionator's
-  -- text format) and the next search id. Price history per ruleset key (History.lua).
+  -- text format) and the next search id. The price history and scan days live in the companion ProfitCraft_History's
+  -- own file (History.lua); db.history / db.scanDays only from older versions (moved out at login) or while the
+  -- companion is missing.
   local onSale = type(db.onSale) == "table" and db.onSale or {}
   onSale.searches = type(onSale.searches) == "table" and onSale.searches or {}
   onSale.nextID = onSale.nextID or 1
   db.onSale = onSale
-  db.history = type(db.history) == "table" and db.history or {}
-  db.scanDays = type(db.scanDays) == "table" and db.scanDays or {}  -- ruleset key -> { [local day] = true } (History.lua)
   -- Items no merchant takes although the item data gives them a sell price (Sources/ItemData.lua): itemID -> how it was
   -- learned ("bags": the game's no-value flag; "merchant": a merchant refused it).
   db.unsellable = type(db.unsellable) == "table" and db.unsellable or {}

@@ -1,0 +1,4 @@
+-- ProfitCraft_History: ProfitCraft's price history, in its own saved file (ProfitCraft_History.lua in the
+-- SavedVariables folder), so ProfitCraft's settings file stays small. This addon has no code of its own: the game
+-- loads ProfitCraftHistoryDB with it, right after ProfitCraft (Dependencies), and ProfitCraft (its History.lua) reads
+-- and writes that table. Deleting the file only resets the price history.

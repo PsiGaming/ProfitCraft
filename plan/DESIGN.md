@@ -49,7 +49,8 @@ All code shares one private namespace (`local addonName, PC = ...`). The only gl
 | `UI/Window.lua` | Window | Shared helpers: window in Blizzard's current frame style, scrolling list (`PC:CreateScrollList`), footer |
 | `UI/Panel.lua` | Window | The side panel (ranked list), its "Profitable only" row and warning banner, and the ProfitCraft side tab on the profession window |
 | `UI/Details.lua` | Window | Profit block in Blizzard's recipe details |
-| `UI/Tooltip.lua` | Window | Disenchant line in item tooltips |
+| `UI/Tooltip.lua` | Window | Usual price and vendor price, and the disenchant line, in item tooltips |
+| `ProfitCraft_History/` | Companion addon | Only a saved file for the price history (`ProfitCraftHistoryDB`, section 6) |
 | `UI/RecipeTooltip.lua` | Window | Cost and profit lines on trainer tooltips (Spell tooltip data, id = recipe ID) and recipe item tooltips (the ItemSpellTriggerLearn line's spellID = recipe ID); uses `Recipes:Load` and `Profit:Evaluate`. BoP products: no sale lines |
 | `UI/Bags.lua` | Window | "D/E Bags": disenchantable items in the bags with disenchant / AH / merchant values |
 | `UI/BagSpace.lua` | Window | Free bag slots split as (reagent\|normal) on the reagent bag or backpack button |
@@ -86,7 +87,10 @@ A reverse index (reagent → recipes) to recalculate only affected recipes is no
 
 ## 5. Price rules
 
-**Sale price of a crafted item:** its AH price: the most recent of Auctionator's and our own scan's price, per item; on a same-day tie (Auctionator's age may only be in whole days), our own (`Prices.lua`; the scan rules are in section 9).
+**Sale price, the "usual price"** (`Prices:GetAuctionPrice`; built 2026-12-01, not yet seen in game): the lower of **today's price** and the price history's **usual price** (section 13: the lower of the 7-day and 2-day medians of daily prices, 3 days needed). You can't sell above today's cheapest listing, and a short pump never makes the usual price, so a spike doesn't show as profit; a real rise counts within about two days. Without 3 days of our own history: stackable goods use Auctionator's history (as On Sale does), others today's price; with nothing listed today: the usual price. Used for every sale price: the profit list (per craft, per stack, disenchant materials), recipe tooltips, D/E Bags and the item tooltip (section 7).
+- **Today's price** (`Prices:GetCurrentPrice`, the old sale price): the most recent of Auctionator's and our own scan's or search's price, per item; on a same-day tie (Auctionator's age may only be in whole days), our own (the scan rules are in section 9). Still used raw by the browse-row check (section 9).
+- **Gear** (the history's variant: the full name in lower case, `OnSale:Variant`): the item's name gives the suffix (a bag item's or tooltip's link; crafted products use the base name). Auctionator's price mixes every suffix of an item on Forever, so when today's price would come from Auctionator, the suffix's own newest daily price is used instead (source "history"); Auctionator's only when the suffix has no history.
+- Sources returned: "usual" (own history), "usual-auctionator", "scan", "history", "Auctionator"; the tooltip names all but the first.
 
 **Reagent cost:** the lower of its merchant buy price and its AH cost for the needed quantity (the recipe details and the trainer/recipe tooltips mark each reagent "(Vend)" or "(AH)" in front of its amount).
 - Merchant buy price: Auctionator's recorded merchant price (`GetVendorPriceByItemID`). The game only reveals buy prices while a merchant window is open. Can be fractional per item (e.g. 4.6c, PsiLab).
@@ -120,6 +124,7 @@ ProfitCraftDB = {
     panelShown = true,            -- side panel open next to the profession window
     profitableOnly = false,       -- side panel: only recipes with a known profit above 0
     tooltipDisenchant = false,    -- disenchant line in item tooltips
+    tooltipPrice = true,          -- usual price and vendor price in item tooltips
     moneyWindow = false,          -- currencies bar shown
     freeSlots = "none",           -- ProfitCraft's free-slot split: "none" | "reagent" (on the reagent bag button) | "backpack" (in place of Blizzard's count)
     staleDays = 2,                -- price warning age in days, 0 = off
@@ -150,12 +155,24 @@ ProfitCraftDB = {
     searches = { { name = "Mail 20-30 Knight", term = 'of the Knight;Armor/Mail;;;20;30;;;;;2;;;', on = true } },
     nextID = 2,
   },
+}
+```
+
+**The price history has its own file** (since 0.4.0-beta.14; the author, 2026-12-01: in a real saved file the history was 3.34 MB of 3.43 MB). The game writes one saved file per addon, so it lives in a companion addon, `ProfitCraft_History` (its own folder in the repo and the zip, `plan/tools/build-zip.sh`; `.toc` `Dependencies: ProfitCraft`, no code), whose saved variable `ProfitCraftHistoryDB` the game loads right after ProfitCraft:
+
+```lua
+ProfitCraftHistoryDB = {
+  version = 1,
   history = {           -- per ruleset key (section 13)
-    ["<ruleset key>"] = { ["<itemID>:<variant>"] = { today = { day = 20411, [14] = 4200, ... }, days = { [20410] = 4300, ... } } },
+    ["<ruleset key>"] = { ["<itemID>:<variant>"] = { t = <day of the samples>, s = { [<hour>] = price }, d = { [<day>] = price } } },
   },
   scanDays = { ["<ruleset key>"] = { [<local day>] = true } },  -- days with a full scan read (history notice)
 }
 ```
+
+- **Attaching** (`History.lua`): the companion's `ADDON_LOADED` sets `ProfitCraftHistoryDB` up and makes it the store. Without the companion (not installed, or switched off in the AddOns list), the history stays in `ProfitCraftDB.history` / `.scanDays` as before, and a chat line 5 s after login says so.
+- **Migration (the move out):** on attaching, `ProfitCraftDB.history` and `.scanDays` (from older versions) are moved into the companion's tables; an item already there is merged (days it lacks added, the newer day's hourly samples win, the older day's become its daily price). Then a check: every old item and scan day must be in the companion's tables; only then are both fields **deleted from `ProfitCraftDB`** (if the check fails: nothing deleted, an error logged). 5 s after login a noticeable chat block (yellow lines, the `/reload` line in red) asks for a `/reload`: the game only writes both files on `/reload` or logout; until then the old copy is still in ProfitCraft's file on disk, and a crash means the move simply runs again. Checked on a copy of a real saved file (2026-12-01): 35,261 items and 2 scan days moved, both fields gone.
+- `Data.lua` no longer creates `history` / `scanDays` in `ProfitCraftDB`.
 
 - Upgrades (`Data.lua`): 2 = `reagentBagFreeSlots` (true) -> `freeSlots = "reagent"`; 3 = On Sale defaults 65 / 40 -> 70 / 45, `scanWarning` -> `summaryScanWarning` + `historyReminder`; 4 = `onSaleEnabled` -> `onSaleMode` ("auto" / "off").
 - The free-bag-slots dropdown also writes Blizzard's own game setting `displayFreeBagSlots` (section 7), which is not stored here.
@@ -190,6 +207,7 @@ All windows use Blizzard's current templates (all present in the Forever source)
 - Follows the selected recipe with `hooksecurefunc(SchematicForm, "Init")`.
 
 **Item tooltips**
+- **Price block** (`UI/Tooltip.lua`, `AddPriceLines`; built 2026-12-01, not yet seen in game), on every item ProfitCraft has a price for, before the disenchant line: "ProfitCraft usual price" with `Prices:GetAuctionPrice(itemID, name from the tooltip's item link)` (section 5), a grey note in front when it isn't from 3 days of our own history ("Auctionator's history", "today; not 3 days of prices yet", "newest; ...", "Auctionator; ..."); then "Vendor" with the merchant price, or "no merchant takes it" in red (`Items:IsUnsellable`). An item with no AH price and no vendor price gets nothing. Setting `tooltipPrice` (General > Tooltips), on by default. Only `GameTooltip` and `ItemRefTooltip`, like the disenchant line.
 - A "Disenchant (est.)" line on item tooltips plus the materials (`TooltipDataProcessor.AddTooltipPostCall` for item tooltips, item ID from `tooltipData.id`; Forever source). On/off in the settings, off by default.
 - Trainer and recipe item tooltips (`UI/RecipeTooltip.lua`): reagent lines with the source in front, AH price, profit per craft and craft-and-disenchant. The profit as a percentage of the reagent cost is added in grey, left of the amount so the right-aligned money values stay lined up, e.g. `(+114%) +4s 55c`; whole percent; nothing when the cost is unknown or zero.
 
@@ -394,13 +412,14 @@ Files: `History.lua`, `OnSale.lua`, `UI/OnSale.lua`; `Scan.lua` hands every list
 
 ### History and usual price (`History.lua`)
 - **Key:** `itemID:variant` per ruleset key (section 6). Item level is left out of the key: on Forever an item ID has one item level unless scaled; to revisit if results show several levels per item ID.
+- **Recorded always** (since 0.4.0-beta.14; before, only with On Sale on): every full scan (the On Sale collector runs in every mode; with On Sale off it only records, no finds), every single-item AH search ProfitCraft sees, whoever ran it (`Scan.lua` `LiveCommodity` / `LiveItems`: commodities at their floor without crumbs, other items at the cheapest listing of another seller, gear per suffix from the item key's name), and, with On Sale on, its own watch's browse results as before. Other browse results (Auctionator's summary scan, the Vendor quick scan, Blizzard's search box) are not recorded: their cheapest price catches short dips. Stored in the companion's file (section 6).
 - **Samples:** each time ProfitCraft sees an item's cheapest price from other sellers (a browse result, or the cheapest listing of that key in a full scan), it keeps it as that hour's sample (first sample per hour per key). For **stackable goods the recorded price is the floor without crumbs** (the cheapest level holding at least the crumb limit's share of all units; `OnSale:Floor`), from full scans and from the unit check of a candidate; a browse result that is a stackable candidate isn't recorded from its cheapest listing. Own listings: a browse row with `containsOwnerItem` is skipped for history (its minimum may be ours); full scans skip own listings (section 9).
 - **Daily price** = the median of that day's hourly samples. Using the lowest price of the day instead would follow every short-lived cheap listing that bots snap up, and a watch that searches every minute sees far more of those than a scan every few hours (Auctionator's daily low comes from scans), so the usual price would drift down.
 - **Usual price** = the lower of the median of the last 7 daily prices and the median of the last 2 days (today's so far included), using only days with prices **within the last 7 days**, and only when there are at least 3 such days. A price that has come down and stays there is the new usual within about two days; one cheap hour among normal ones barely moves it. Kept: 14 days; a key not seen for 14 days is dropped.
 - **Days and hours follow the local clock** (day changes at local midnight). Offset from `date("!*t")` with the summer-time flag carried over.
 - **Fallback while ours has < 3 days: Auctionator's history, for stackable goods only** (`GetLimit`: `GetUsual(..., stackable)`; `Auctionator.Database:GetPriceHistory`, section 9), the same 7-day / 2-day rule, limited to its last 7 days. Single items wait for our own 3 days: Auctionator's daily lows for thin markets (recipes) are mostly one seller's asking price, and it mixes random suffixes.
 - **Scan days:** ProfitCraft notes each local day on which it reads a full scan (`ProfitCraftDB.scanDays[ruleset key]`). After a scan, while that's fewer than 3 of the last 7 days, an orange chat line says so (setting `historyReminder`). The On Sale panel shows "History: N of 7 days" at its top right (orange under 3, green from 3); its tooltip explains which items need ProfitCraft's own history. This counts only full-scan days; finds for stackable goods can come from Auctionator's history before that.
-- **Size:** today's hourly samples (<= 24 per key) plus one number per past day. A full scan covers about 6,500 items (section 9), more keys with suffixes; estimated 1-3 MB of saved data at 14 days. Check the real size after a week of use; if too big, keep history only for items matched by a search or recipe.
+- **Size:** today's hourly samples (<= 24 per key) plus one number per past day. A full scan covers about 6,500 items (section 9), more keys with suffixes. Measured (the author's saved file, 2026-11-27, about a week of On Sale on): 3.34 MB, 35,261 keys, **split over two ruleset keys** because `GetRealmName()` later returned an empty string (`|Alliance`, the current one, and the older `CAMWOW US2 PvE|Alliance`); not yet fixed, see WORKLOG.md 2026-12-01. Check the size again after a week of recording everything; a more compact storage format is the next step if it's too big.
 
 ### Finds (hits)
 - **Percent rule:** a listing is a find when its price is at or under the usual price x (1 - discount) (single items 70%, stackable goods 45% by default; sliders) **and** the profit (usual price x (1 - AH cut) - price) is at least the minimum profit (default 50s) and at most the **maximum profit** (`onSaleMaxProfit`: Auto (-1, default), 5g, 10g, 20g, 50g, 100g, Unlimited (0); Auto = 1.5x `GetMoney()` at the moment of judging). Limits use whole numbers (`usual * (100 - percent) / 100`).

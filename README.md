@@ -10,6 +10,8 @@ At the Auction House it adds three tabs: **Recipes** (which recipes on the AH ar
 
 With [WowUp](https://wowup.io): install from this repository's URL. Or download the `-forever.zip` from the latest release and unzip it into `_forever_/Interface/AddOns/`.
 
+The download holds two addons: **ProfitCraft** and **ProfitCraft History**, which only keeps ProfitCraft's price history in its own saved file, so ProfitCraft's settings file stays small. Keep both enabled. When you update from an older version, ProfitCraft moves your price history over at the first login and asks you to type `/reload` to save the move.
+
 ## Use
 
 1. Scan the Auction House with the **ProfitCraft: Full scan** button on top of the AH window (with Auctionator installed it runs Auctionator's full scan, see "AH scans" below). Merchant prices (thread, vials, ...) come from Auctionator, which records them when you visit merchants.
@@ -19,6 +21,8 @@ With [WowUp](https://wowup.io): install from this repository's URL. Or download 
 5. Click a recipe to show it; the recipe details show its net profit and the cost of each reagent.
 
 Hovering a recipe at a trainer, or a recipe item (in your bags, at the AH, in chat), shows its reagent cost, sale price and profit per craft, with the profit as a percentage of the cost.
+
+**Usual price**: every sale price ProfitCraft shows is the lower of today's cheapest listing and the item's usual price over the last days, so a short price spike never makes something look profitable. Item tooltips show it as "ProfitCraft usual price", with what a vendor pays (or that no merchant takes the item) below it. Gear has its own price per random suffix ("of the Monkey"), which Auctionator mixes together. ProfitCraft learns prices from every full scan and every AH search for a single item; until an item has 3 days of prices, the tooltip says what the price is based on.
 
 **Waylaid Crates**: a crate's tooltip shows which of its bundles is cheapest to fill it with ("Cheapest fill  40 x Wool Cloth  (AH) 4s"), right under the list of bundles. Bundles ProfitCraft has no price for yet are named below it, since one of them might be cheaper.
 
@@ -56,7 +60,7 @@ Finds on both pages expire after 30 minutes (Settings > Opportunities: 10 minute
 - **Manual List**: alerts only for items your own searches cover. Searches work like Auctionator's advanced search (text, category, level and item level range, quality), each with its own rule: a fixed price ("at or under 30s") or a discount below the usual price. You can paste in Auctionator searches.
 - **Full Auto**: judges every item a full scan finds.
 
-ProfitCraft keeps its own price history per item (and per random suffix, such as "of the Bear"), recorded from full scans and searches; an item's usual price needs at least 3 days with prices in the last 7. Auctionator's history fills in for stackable goods until then. Each find shows the price, the usual price and the possible profit; click it to check the live listings and buy. New finds play a sound and make the screen glow gold for a few seconds (both can be turned off). Opening the AH runs one quick pass through your searches (at most once a minute); **Start** keeps checking them until you stop or leave. RapidFire and the On Sale watch never run at the same time.
+On Sale uses ProfitCraft's price history (see "Usual price" above); an item's usual price needs at least 3 days with prices in the last 7. Auctionator's history fills in for stackable goods until then. Each find shows the price, the usual price and the possible profit; click it to check the live listings and buy. New finds play a sound and make the screen glow gold for a few seconds (both can be turned off). Opening the AH runs one quick pass through your searches (at most once a minute); **Start** keeps checking them until you stop or leave. RapidFire and the On Sale watch never run at the same time.
 
 **Recipes** (0.3): the Recipes tab scans the AH for recipes of your professions and lists them by profit (per stack or per craft), with the profit as a percentage of the cost and how many crafts it takes to pay for the recipe. Click a column header to sort, tick **Hide known** to leave out recipes you already know, and click a row to buy.
 

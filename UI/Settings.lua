@@ -83,6 +83,11 @@ local OPTIONS = {
       .. "are this old. Off hides that warning (the \"Auctionator is required\" and \"No AH prices yet\" "
       .. "warnings still show)." },
   { title = "Tooltips" },
+  { key = "tooltipPrice", label = "Usual price and vendor price in item tooltips",
+    help = "ProfitCraft's usual AH price: the lower of today's cheapest listing and the item's usual price over the "
+      .. "last days, so a short price spike doesn't count. Gear has its own price per random suffix (\"of the "
+      .. "Monkey\"). Below it, what a vendor pays, or that no merchant takes the item. ProfitCraft learns prices from "
+      .. "full scans and AH searches; until an item has 3 days of prices, the tooltip says so." },
   { key = "tooltipDisenchant", label = "Disenchant estimate in item tooltips",
     help = "Adds the estimated disenchant value (average over many disenchants, priced at AH prices) and "
       .. "what the item can disenchant into to item tooltips. Not yet confirmed for Forever." },
