@@ -1,11 +1,14 @@
 -- ProfitCraft: RapidFire (watch list & quick buy; FEATURES.md "RapidFire: watch list & quick buy")
 -- While the AH is open and RapidFire runs, the watched reagents are searched in turn (C_AuctionHouse.SendSearchQuery;
 -- Blizzard allows 100 searches a minute, Forever API docs). Each item is searched every `interval` seconds, but at
--- least as many seconds as items are active, so at most one search a second. The AH also pushes
--- changes to open searches (COMMODITY_SEARCH_RESULTS_UPDATED).
+-- least MIN_SPACING seconds per active item, so at most one search every 0.6 s; a search also waits until the AH's
+-- throttle says it may be sent (C_AuctionHouse.IsThrottledMessageSystemReady). Results are read on
+-- COMMODITY_SEARCH_RESULTS_UPDATED / _ADDED.
 -- When units at or under an item's max price are listed, a popup offers them; while it shows, only that item is
--- searched (every second), so the AH's current search is the item being bought, as when buying through Blizzard's
--- own window. The buy key (default Space) clicks Buy only while the popup shows (SetOverrideBindingClick).
+-- searched (every MIN_SPACING), so the AH's current search is the item being bought, as when buying through Blizzard's
+-- own window. The buy key (default Space) is armed for as long as RapidFire runs (SetOverrideBindingClick): a press
+-- buys when the popup offers a deal and does nothing otherwise, so it can be pressed ahead of a deal.
+-- Recent deals (seen, pressed, outcome) are listed at the bottom of the history panel, in memory only.
 -- Buying: StartCommoditiesPurchase(itemID, quantity) straight from the click, as Auctionator calls it; then
 -- COMMODITY_PRICE_UPDATED and ConfirmCommoditiesPurchase (Blizzard's buy dialog does the same, Forever source:
 -- Blizzard_AuctionHouseUI/Shared/Blizzard_AuctionHouseBuyDialog.lua). Starting needs the player's key press or click (HasRestrictions, Forever docs).
@@ -22,12 +25,14 @@ PC.Rapid = Rapid
 
 local MAX_ITEMS = 10
 local FLASH_SECONDS = 1.5
-local FOCUS_SPACING = 1         -- seconds between searches of the item the popup offers
+local MIN_SPACING = 0.6         -- seconds between two searches at most: Blizzard's 100 searches a minute
+local THROTTLE_RETRY = 0.1      -- seconds to wait when the AH's throttle isn't ready
 local QUOTE_TIMEOUT = 5
 local RESULT_TIMEOUT = 10
 local HISTORY_SECONDS = 15 * 60
 local HISTORY_BARS = 60
-local INTERVALS = { 1, 3, 5, 10, 30, 60, 300 }
+local LOG_LINES = 5
+local INTERVALS = { 0.6, 1, 3, 5, 10, 30, 60, 300 }
 local TOLERANCES = { 0, 5, 10, 15, 20, 25 }  -- % above the max price a purchase may still cost on average
 local ROW_HEIGHT = 24
 local BUY_BUTTON_NAME = "ProfitCraftRapidFireBuy"
@@ -46,6 +51,8 @@ local session = { spent = 0, items = {}, order = {} }  -- RapidFire purchases du
 local sessionText
 local popupItemID    -- the item the popup offers
 local selectedItemID -- the item the history panel shows
+local log = {}       -- recent deals, newest first (text lines)
+local seen           -- the deal the popup shows: { itemID, at (GetTime), pressed (seconds after `at`) }
 
 local function Data() return PC.db.rapidFire end
 
@@ -73,7 +80,7 @@ end
 
 local function DurationText(seconds)
   if seconds >= 60 then return (seconds / 60) .. " m" end
-  return seconds .. " s"
+  return string.format("%g s", math.floor(seconds * 10 + 0.5) / 10)
 end
 
 -- The highest price per unit RapidFire may pay for an item: its max, and for items added from the Vendor page
@@ -105,9 +112,9 @@ function Rapid:GetDeal(itemID)
   return quantity, total
 end
 
--- Seconds between each item's checks: the chosen interval, but at least one second per active item.
+-- Seconds between each item's checks: the chosen interval, but at least MIN_SPACING per active item.
 function Rapid:GetEffectiveInterval(count)
-  return math.max(Data().interval, count or #ActiveItems())
+  return math.max(Data().interval, (count or #ActiveItems()) * MIN_SPACING)
 end
 
 -- Seconds between two searches.
@@ -184,13 +191,32 @@ local function ClearBinding()
   if popup and not InCombatLockdown() then ClearOverrideBindings(popup) end
 end
 
+-- The buy key belongs to RapidFire while it runs, whether or not the popup shows (Buy does nothing without a deal).
+local function Arm()
+  ClearBinding()
+  if running and popup and not InCombatLockdown() then
+    SetOverrideBindingClick(popup, true, Data().key, BUY_BUTTON_NAME)
+  end
+end
+
+-- One line in the recent-deals list for the popup's deal: time, item, the press, the outcome (seconds since the popup
+-- showed it). Ends the deal's logging, unless `open` (not bought, the popup stays: the next press gets its own line).
+local function LogDeal(outcome, open)
+  if not seen then return end
+  local press = seen.pressed and string.format("pressed at %.1f s", seen.pressed) or "no press"
+  table.insert(log, 1, string.format("%s  %s: %s, %s at %.1f s", date("%H:%M:%S"), ItemName(seen.itemID), press,
+    outcome, GetTime() - seen.at))
+  log[LOG_LINES + 1] = nil
+  if open then seen.pressed = nil else seen = nil end
+  if UpdateHistoryPanel then UpdateHistoryPanel() end
+end
+
 local function HidePopup()
   popupItemID = nil
   if popup then
     popup.flashing = false
     popup:Hide()
   end
-  ClearBinding()
 end
 
 local function UpdatePopup()
@@ -231,7 +257,7 @@ local function ShowPopup(itemID)
   PlacePopup()
   popup:Show()
   if Data().sound then PlaySound(SOUNDKIT.RAID_WARNING) end
-  if not InCombatLockdown() then SetOverrideBindingClick(popup, true, Data().key, BUY_BUTTON_NAME) end
+  seen = { itemID = itemID, at = GetTime() }
   Reschedule()  -- focus the searches on this item
 end
 
@@ -246,13 +272,13 @@ local function OfferNext()
   end
 end
 
--- A short message in the popup ("Opportunity gone", "Bought ..."), then it closes and offers the next deal.
+-- A short message in the popup ("Opportunity gone", "Bought ..."), then it closes and offers the next deal. A new deal
+-- arriving meanwhile replaces the message at once (Evaluate).
 local function Flash(message)
   popup.flashing = true
   popup.text:SetText(message)
   popup.note:SetText("")
   buyButton:SetEnabled(false)
-  ClearBinding()
   local shown = popupItemID
   C_Timer.After(FLASH_SECONDS, function()
     if popup.flashing and popupItemID == shown then
@@ -267,8 +293,15 @@ end
 local function Evaluate(itemID)
   if Refresh then Refresh() end
   if pending then return end
-  if popupItemID == itemID and not popup.flashing then
-    if Rapid:GetDeal(itemID) > 0 then UpdatePopup() else Flash("Opportunity gone") end
+  if popupItemID and popup.flashing then
+    if Rapid:GetDeal(itemID) > 0 then ShowPopup(itemID) end
+  elseif popupItemID == itemID then
+    if Rapid:GetDeal(itemID) > 0 then
+      UpdatePopup()
+    else
+      LogDeal("gone")
+      Flash("Opportunity gone")
+    end
   elseif not popupItemID then
     OfferNext()
   end
@@ -309,6 +342,7 @@ local function Abandon(message, cancel)
   pending = nil
   if cancel then C_AuctionHouse.CancelCommoditiesPurchase() end
   PC:Print(message)
+  LogDeal("not bought", true)
   if running then Search(p.itemID) end
   Evaluate(p.itemID)
 end
@@ -326,6 +360,7 @@ local function Buy()
   if quantity == 0 then return end
   C_AuctionHouse.StartCommoditiesPurchase(itemID, quantity)  -- two arguments, as Auctionator calls it
   lastRequest = { itemID = itemID, version = listingsVersion[itemID] or 0 }
+  if seen and seen.itemID == itemID and not seen.pressed then seen.pressed = GetTime() - seen.at end
   local token = {}
   pending = { itemID = itemID, quantity = quantity, expected = total, token = token }
   buyButton:SetEnabled(false)
@@ -385,6 +420,7 @@ PC:RegisterEvent("COMMODITY_PURCHASE_SUCCEEDED", function()
   pending = nil
   PC:Print(string.format("bought %d %s for %s.", p.quantity, ItemName(p.itemID), PC:FormatMoney(p.cost or p.expected)))
   Rapid:AddToSession(p.itemID, p.quantity, p.cost or p.expected)
+  LogDeal("bought " .. p.quantity)
   if popupItemID == p.itemID then Flash(string.format("Bought %d for %s", p.quantity, PC:FormatMoney(p.expected))) end
   if running then Search(p.itemID) end
 end)
@@ -407,8 +443,10 @@ local function UpdateStatus()
   local active = #ActiveItems()
   if running then
     local effective = Rapid:GetEffectiveInterval(active)
-    local limited = effective > Data().interval and (" (min " .. effective .. " s for " .. active .. " items)") or ""
-    statusText:SetText(string.format("RapidFire: %d items, each every %s%s", active, DurationText(effective), limited))
+    local limited = effective > Data().interval and (" (min " .. DurationText(effective) .. " for " .. active .. " items)")
+      or ""
+    statusText:SetText(string.format("RapidFire: %d items, each every %s%s. %s buys.", active, DurationText(effective),
+      limited, GetBindingText(Data().key)))
     startButton:SetText("Stop")
   else
     statusText:SetText("Stopped.")
@@ -420,10 +458,14 @@ local Stop
 
 local function Tick(myGeneration)
   if myGeneration ~= generation or not running then return end
+  if C_AuctionHouse.IsThrottledMessageSystemReady and not C_AuctionHouse.IsThrottledMessageSystemReady() then
+    C_Timer.After(THROTTLE_RETRY, function() PC:Call("rapidfire", Tick, myGeneration) end)
+    return
+  end
   local spacing
   if popupItemID and not popup.flashing then
     if not pending then Search(popupItemID) end  -- no new search while a purchase is in progress
-    spacing = FOCUS_SPACING
+    spacing = MIN_SPACING
   else
     local active = ActiveItems()
     if #active == 0 then
@@ -456,6 +498,7 @@ local function Start()
   if PC.OnSale and PC.OnSale:IsRunning() then PC.OnSale:Stop("RapidFire started (only one can search at a time).") end
   running = true
   queueIndex = 0
+  Arm()
   Reschedule()
 end
 
@@ -463,6 +506,8 @@ function Stop(reason)
   running = false
   generation = generation + 1
   if pending then Abandon("purchase stopped.", not pending.confirmed) end
+  seen = nil
+  ClearBinding()
   HidePopup()
   UpdateStatus()
   if reason then PC:Print("RapidFire stopped: " .. reason) end
@@ -629,6 +674,20 @@ local function CreateRow(index, parent)
       Refresh()
     end
   end)
+  -- Dragging a row (by its name or icon) onto another row moves its item to that place.
+  row:RegisterForDrag("LeftButton")
+  row:SetScript("OnDragStart", function(self) self:SetAlpha(0.5) end)
+  row:SetScript("OnDragStop", function(self)
+    self:SetAlpha(1)
+    local items = Data().items
+    for to, other in ipairs(rows) do
+      if other:IsShown() and other:IsMouseOver() and to ~= index and items[index] and items[to] then
+        table.insert(items, to, table.remove(items, index))
+        Refresh()
+        return
+      end
+    end
+  end)
   row.highlight = row:CreateTexture(nil, "BACKGROUND")
   row.highlight:SetAllPoints()
   row.highlight:SetColorTexture(1, 1, 1, 0.08)
@@ -708,10 +767,24 @@ local function CreateHistoryPanel()
   historyPanel.stats = Label(inset, "", 10, -200)
   historyPanel.stats:SetJustifyH("LEFT")
   historyPanel.stats:SetSpacing(4)
+  -- Recent deals (all items), below a separator; anchored to the bottom too, so long lines can't spill out.
+  local separator = inset:CreateTexture(nil, "ARTWORK")
+  separator:SetColorTexture(1, 1, 1, 0.15)
+  separator:SetHeight(1)
+  separator:SetPoint("TOPLEFT", 10, -328)
+  separator:SetPoint("TOPRIGHT", -10, -328)
+  Label(inset, "RECENT DEALS", 10, -336, "GameFontNormal")
+  historyPanel.log = Label(inset, "", 10, -356)
+  historyPanel.log:SetPoint("BOTTOMRIGHT", -10, 8)
+  historyPanel.log:SetJustifyH("LEFT")
+  historyPanel.log:SetJustifyV("TOP")
+  historyPanel.log:SetSpacing(2)
 end
 
 function UpdateHistoryPanel()
   if not (historyPanel and historyPanel:IsShown()) then return end
+  historyPanel.log:SetText(#log > 0 and table.concat(log, "\n")
+    or "|cff888888Each deal the popup shows adds a line: when you pressed, what happened.|r")
   local itemID = selectedItemID
   local chart = historyPanel.chart
   for _, bar in ipairs(chart.bars) do bar:Hide() end
@@ -855,6 +928,7 @@ local function CreateKeyButton(parent)
     self.capturing = false
     self:EnableKeyboard(false)
     if key ~= "ESCAPE" then Data().key = key end
+    Arm()  -- the new key takes over at once while RapidFire runs
     Refresh()
   end)
   return button
@@ -871,7 +945,7 @@ local function CreatePanel()
   Label(inset, "WATCH LIST", 10, -6, "GameFontNormal")
   local hint = inset:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   hint:SetPoint("TOPRIGHT", -10, -8)
-  hint:SetText("max price per unit; click a row for its history")
+  hint:SetText("max price per unit; click a row for its history, drag to move")
   for index = 1, MAX_ITEMS do rows[index] = CreateRow(index, inset) end
 
   local y = -30 - MAX_ITEMS * ROW_HEIGHT  -- below the rows
@@ -975,7 +1049,6 @@ local function CreatePopup()
   buyButton:SetSize(220, 32)
   buyButton:SetPoint("BOTTOM", 0, 12)
   buyButton:SetScript("OnClick", Buy)  -- no error catcher in between: the purchase must start straight from the click
-  popup:SetScript("OnHide", ClearBinding)
   popup.CloseButton:SetScript("OnClick", function()
     HidePopup()
     Reschedule()

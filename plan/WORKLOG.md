@@ -4,6 +4,16 @@ What was done and when, newest first. `FEATURES.md` describes what ProfitCraft d
 
 All releases are GitHub pre-releases at github.com/PsiGaming/ProfitCraft. Version names: `0.1-alpha.0` style until `0.3-beta.0`; three numbers since 2026-11-19 (`0.3-beta.0` counts as 0.3.0). Zip names: `ProfitCraft-v<version>-forever.zip` up to `v0.2`, without the `v` from `0.3-beta.0` on.
 
+## 0.4.0-beta.17 (2026-12-01): RapidFire faster, armed buy key, recent deals, reordering
+- **Why** (the author): about 90% of RapidFire's deals were gone by the time of the press, though only 1-2 items are watched at a time. Asked whether a price feed exists: no; every AH price comes from a request (item search, browse search, full scan), checked in the Forever API docs and Blizzard's AH window code. The earlier DESIGN.md claim that the AH pushes changes to an open search was an unconfirmed inference and was corrected. Anything beyond one key press per purchase would need software outside the game (Blizzard's EULA bans bots); not considered.
+- **0.6 s pacing:** interval slider down to 0.6 s (Blizzard's documented 100 searches a minute), 0.6 s per active item at least, the popup's item every 0.6 s; each search waits for `IsThrottledMessageSystemReady` (RapidFire didn't check it before).
+- **Armed buy key** (the author chose it over a separate key; Space doesn't jump while RapidFire runs): bound from Start to Stop, a press without a deal does nothing.
+- **No 1.5 s wait** after "Opportunity gone" / "Bought" when a new deal arrives.
+- **Recent deals** (the author: "keep it super simple", no new saved data, in the price-history panel under a separator): last 5 deals with press and outcome times.
+- **Drag to reorder** the watch list (the author: to keep like items together, e.g. Silk Cloth and Bolt of Silk Cloth).
+- Not considered further for now: browse searches to check many items per request (option 2, a redesign; its rate is unknown).
+- Harness: 595 checks + 25 without Auctionator (`harness.beta17.lua`).
+
 ## 0.4.0-beta.16 (2026-12-01): AH keys by game mode, neutral AH apart, shorter tooltip notes
 - **Tooltip notes shortened** (the author: "not 3 days of prices yet" made the tooltip very wide): "(Auctionator)" or the days so far, "(1/3 days)" (`History:CountDays`, third value of `Prices:GetAuctionPrice`).
 - **RapidFire layout** (the author: the deal popup covered the session summary): the session summary now sits right above the bottom line (36 px above the inset's bottom, growing upward to two lines); the popup's default place moved up from 70 to 92 px above the panel's bottom. A popup the player dragged keeps its saved place.
