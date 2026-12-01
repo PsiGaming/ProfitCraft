@@ -13,6 +13,7 @@ All releases are GitHub pre-releases at github.com/PsiGaming/ProfitCraft. Versio
 - **Drag to reorder** the watch list (the author: to keep like items together, e.g. Silk Cloth and Bolt of Silk Cloth).
 - Not considered further for now: browse searches to check many items per request (option 2, a redesign; its rate is unknown).
 - Harness: 595 checks + 25 without Auctionator (`harness.beta17.lua`).
+- **Full scan button tooltip shortened** (the author: "WAY too verbose"; no Crafter's Journal mention): title plus "Runs Auctionator's full scan; both addons save it." (without Auctionator: "Scans every auction for ProfitCraft's prices.") and "Once every 15 minutes (Blizzard's limit).". Released under the same version (the author's choice, reinstalled by hand): tag moved, zip replaced.
 
 ## 0.4.0-beta.16 (2026-12-01): AH keys by game mode, neutral AH apart, shorter tooltip notes
 - **Tooltip notes shortened** (the author: "not 3 days of prices yet" made the tooltip very wide): "(Auctionator)" or the days so far, "(1/3 days)" (`History:CountDays`, third value of `Prices:GetAuctionPrice`).

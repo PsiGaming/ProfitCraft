@@ -620,20 +620,9 @@ local function CreateButton()
   button:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:AddLine("ProfitCraft full scan", 1, 1, 1)
-    if PC.Auctionator:IsAvailable() then
-      GameTooltip:AddLine("Runs Auctionator's full scan, whatever Auctionator's own scan setting is, and reads it: "
-        .. "prices for your recipes' reagents and products, Opportunities and price history. Auctionator saves it "
-        .. "too.", nil, nil, nil, true)
-    else
-      GameTooltip:AddLine("Reads every auction once: prices for your recipes' reagents and products, Opportunities "
-        .. "and price history.", nil, nil, nil, true)
-    end
-    if _G[CJ_BUTTON] then
-      GameTooltip:AddLine("Crafter's Journal reads this scan too (in its Auctionator scan mode, or without "
-        .. "Auctionator).", nil, nil, nil, true)
-    end
-    GameTooltip:AddLine("The Auction House allows one full scan every 15 minutes, whichever addon asks.", nil, nil,
-      nil, true)
+    GameTooltip:AddLine(PC.Auctionator:IsAvailable() and "Runs Auctionator's full scan; both addons save it."
+      or "Scans every auction for ProfitCraft's prices.")
+    GameTooltip:AddLine("Once every 15 minutes (Blizzard's limit).")
     GameTooltip:Show()
   end)
   button:SetScript("OnLeave", function() GameTooltip:Hide() end)
