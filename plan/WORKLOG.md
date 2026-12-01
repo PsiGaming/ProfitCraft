@@ -4,6 +4,11 @@ What was done and when, newest first. `FEATURES.md` describes what ProfitCraft d
 
 All releases are GitHub pre-releases at github.com/PsiGaming/ProfitCraft. Version names: `0.1-alpha.0` style until `0.3-beta.0`; three numbers since 2026-11-19 (`0.3-beta.0` counts as 0.3.0). Zip names: `ProfitCraft-v<version>-forever.zip` up to `v0.2`, without the `v` from `0.3-beta.0` on.
 
+## 0.4.0-beta.15 (2026-12-01): AddOns list category and icons
+- The author: other profession addons (ForeverRecipes, Crafter's Journal) sit under a "Professions" heading with an icon. Forever's AddOns list (Gethe/wow-ui-source `forever`, 1.60.1 (71139), `Blizzard_AddOnList/AddonList.lua`) groups addons by the `.toc` `## Category` text (exact match), shows `## IconTexture` / `## IconAtlas` (else a question mark), and nests an addon under the one named in `## Group` (also set automatically for similar names and dependencies).
+- ProfitCraft: `## Category: Professions` (English only, like ForeverRecipes and Crafter's Journal; localized categories would separate it from them on other clients), icon `INV_Misc_Bag_10`, the icon Forever's coin sacks use ("A Sack of Coins", "Fat Sack of Coins", ...; Item / ManifestInterfaceData tables, wago.tools `wowf`). Runner-up: `INV_Misc_Bag_17` ("Bag of Gold"). The author can't preview icons outside the game; will say if it doesn't look right.
+- ProfitCraft History: `## Group: ProfitCraft` (nested under ProfitCraft), the same category, icon `INV_Misc_Book_09`.
+
 ## 0.4.0-beta.14 (2026-12-01): usual price everywhere, history in its own file
 - **Why** (the author, after comparing history designs with Crafter's Journal): ProfitCraft's profit list used only today's cheapest listing as the sale price, so a pump looked "mega profitable"; its history (built for On Sale) was never used there. And the item tooltip prices the author reads for BoE drops turned out to be Auctionator's, which mixes random suffixes.
 - **Usual price** (`Prices:GetAuctionPrice`): the lower of today's price and the history's usual price, for every sale price; gear per suffix, ahead of Auctionator's mixed price. The author: no pump warning, just a realistic number named "usual price".

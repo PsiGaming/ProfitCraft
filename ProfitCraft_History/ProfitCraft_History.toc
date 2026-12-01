@@ -2,8 +2,11 @@
 ## Title: ProfitCraft History
 ## Notes: ProfitCraft's price history, kept in its own saved file apart from ProfitCraft's settings. Needs ProfitCraft.
 ## Author: Psipherious
-## Version: 0.4.0-beta.14
+## Version: 0.4.0-beta.15
 ## Dependencies: ProfitCraft
+## Group: ProfitCraft
+## Category: Professions
+## IconTexture: Interface\Icons\INV_Misc_Book_09
 ## SavedVariables: ProfitCraftHistoryDB
 ## X-License: MIT
 
