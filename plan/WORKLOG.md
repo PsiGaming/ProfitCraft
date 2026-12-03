@@ -4,6 +4,13 @@ What was done and when, newest first. `FEATURES.md` describes what ProfitCraft d
 
 All releases are GitHub pre-releases at github.com/PsiGaming/ProfitCraft. Version names: `0.1-alpha.0` style until `0.3-beta.0`; three numbers since 2026-11-19 (`0.3-beta.0` counts as 0.3.0). Zip names: `ProfitCraft-v<version>-forever.zip` up to `v0.2`, without the `v` from `0.3-beta.0` on.
 
+## 0.4.0 (2026-12-03): end of the 0.4.0 betas; RapidFire searches in rounds, Send price, scan percentage
+- **0.4.0 final** (the author: "ready to drop the Beta label for 0.4.0"; no more `-beta` until work on 0.5 starts). Everything from the 0.4.0 betas (Opportunities with the Vendor page and Quick scan, RapidFire's buy safety and speed, the usual price everywhere, the History companion, AH keys by game mode, the Full scan button) is in it; still a GitHub pre-release (every release is).
+- **RapidFire's list searches always on** (the author: keys mode "seems to work quite well", rounds of about 0.15 s, the same for 3 and 4 items): the Keys mode checkbox and the one-item-at-a-time mode are gone. The interval slider stays as a slow-down (the author's choice) with a new first step "Fastest" (0 s), the default on fresh installs; existing installs keep their saved value, which now applies again (keys mode ignored it).
+- **Send price (experimental)** checkbox in its place (the author): the expected price per unit as `StartCommoditiesPurchase`'s third argument, as Blizzard's Buy tab and Forever Sniper pass it; undocumented, effect unknown.
+- **Full scan button percentage** (the author, from Crafter's Journal's button): "ProfitCraft: scanning... N%", 0 while waiting for the AH, then listings read.
+- Harness: 604 checks + 25 without Auctionator (`harness.0.4.0.lua`).
+
 ## 0.4.0-beta.18 (2026-12-03): RapidFire keys mode (experimental)
 - **Asked** (the author): whether a purchase can skip the quote ("a huge delay on the actual trade"). No: `StartCommoditiesPurchase` has no price argument and `ConfirmCommoditiesPurchase` buys at the quote (Forever API docs, Blizzard's buy dialog); Point Blank Sniper (`Source/Buy/Main.lua`) and Forever Sniper confirm on `COMMODITY_PRICE_UPDATED` exactly as RapidFire does, and TSM / ForeverForge are reported to call the purchase the same way (better-ah issue #112).
 - **Found in Point Blank Sniper** (plusmouse, MIT, downloaded at the author's request): its speed is in finding deals: `SearchForItemKeys` with up to 100 item keys per request, the next sent as soon as the answer arrives; the 100-a-minute note in the docs is only on `SendSearchQuery` / `SendSellSearchQuery`.

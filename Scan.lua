@@ -546,7 +546,9 @@ end
 local function UpdateButton()
   local wait = SecondsToWait()
   if reading then
-    button:SetText("ProfitCraft: scanning...")
+    -- 0% while the AH prepares the data, then the share of listings read (as Crafter's Journal's button shows it)
+    local done = reading.waiting and 0 or math.floor((reading.next or 0) / math.max(reading.count or 0, 1) * 100)
+    button:SetText(string.format("ProfitCraft: scanning... %d%%", math.min(done, 100)))
     button:SetEnabled(false)
   elseif wait > 0 then
     button:SetText(string.format("ProfitCraft: next full scan in %d:%02d", math.floor(wait / 60), wait % 60))

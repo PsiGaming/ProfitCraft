@@ -1,18 +1,18 @@
 -- ProfitCraft: RapidFire (watch list & quick buy; FEATURES.md "RapidFire: watch list & quick buy")
--- While the AH is open and RapidFire runs, the watched reagents are searched in turn (C_AuctionHouse.SendSearchQuery;
--- Blizzard allows 100 searches a minute, Forever API docs). Each item is searched every `interval` seconds, but at
--- least MIN_SPACING seconds per active item, so at most one search every 0.6 s; a search also waits until the AH's
--- throttle says it may be sent (C_AuctionHouse.IsThrottledMessageSystemReady). Results are read on
--- COMMODITY_SEARCH_RESULTS_UPDATED / _ADDED.
--- When units at or under an item's max price are listed, a popup offers them; while it shows, only that item is
--- searched (every MIN_SPACING), so the AH's current search is the item being bought, as when buying through Blizzard's
--- own window. The buy key (default Space) is armed for as long as RapidFire runs (SetOverrideBindingClick): a press
--- buys when the popup offers a deal and does nothing otherwise, so it can be pressed ahead of a deal.
+-- While the AH is open and RapidFire runs, all watched items are checked together in rounds (how Point Blank Sniper
+-- searches, Source/Scan/KeyCache.lua): one list search (C_AuctionHouse.SearchForItemKeys: each item's cheapest price),
+-- the next sent as soon as the answer arrives, or `interval` seconds after the last one was sent if that is later
+-- (0 = as fast as the AH answers). Every request waits until the AH's throttle says it may be sent
+-- (C_AuctionHouse.IsThrottledMessageSystemReady). An item at or under its max gets one item search
+-- (C_AuctionHouse.SendSearchQuery; 100 a minute, Forever API docs) for its quantities, read on
+-- COMMODITY_SEARCH_RESULTS_UPDATED / _ADDED, which shows the popup. While the popup shows, only that item is
+-- searched (item searches, every MIN_SPACING), so the AH's current search is the item being bought, as when buying
+-- through Blizzard's own window. The buy key (default Space) is armed for as long as RapidFire runs
+-- (SetOverrideBindingClick): a press buys when the popup offers a deal and does nothing otherwise, so it can be pressed
+-- ahead of a deal.
 -- Recent deals (seen, pressed, outcome) are listed at the bottom of the history panel, in memory only.
--- Keys mode (experimental, `keysMode`; how Point Blank Sniper searches, Source/Scan/KeyCache.lua): all watched items in
--- one list search (C_AuctionHouse.SearchForItemKeys: each item's cheapest price), the next one sent as soon as the
--- answer arrives; an item at or under its max then gets one item search for its quantities, which shows the popup.
--- Buying: StartCommoditiesPurchase(itemID, quantity) straight from the click, as Auctionator calls it; then
+-- Buying: StartCommoditiesPurchase(itemID, quantity) straight from the click, as Auctionator calls it (with "Send
+-- price", experimental: a third argument, the expected price per unit, as Blizzard's Buy tab passes it); then
 -- COMMODITY_PRICE_UPDATED and ConfirmCommoditiesPurchase (Blizzard's buy dialog does the same, Forever source:
 -- Blizzard_AuctionHouseUI/Shared/Blizzard_AuctionHouseBuyDialog.lua). Starting needs the player's key press or click (HasRestrictions, Forever docs).
 -- The quantity is taken from the live listings at that moment, capped by the money to keep; the quote must not
@@ -28,15 +28,15 @@ PC.Rapid = Rapid
 
 local MAX_ITEMS = 10
 local FLASH_SECONDS = 1.5
-local MIN_SPACING = 0.6         -- seconds between two searches at most: Blizzard's 100 searches a minute
+local MIN_SPACING = 0.6         -- seconds between two item searches at most: Blizzard's 100 searches a minute
 local THROTTLE_RETRY = 0.1      -- seconds to wait when the AH's throttle isn't ready
-local KEYS_TIMEOUT = 2          -- keys mode: seconds to wait for a list search's answer before sending the next
+local KEYS_TIMEOUT = 2          -- seconds to wait for a list search's answer before sending the next
 local QUOTE_TIMEOUT = 5
 local RESULT_TIMEOUT = 10
 local HISTORY_SECONDS = 15 * 60
 local HISTORY_BARS = 60
 local LOG_LINES = 5
-local INTERVALS = { 0.6, 1, 3, 5, 10, 30, 60, 300 }
+local INTERVALS = { 0, 0.6, 1, 3, 5, 10, 30, 60, 300 }  -- seconds between rounds at least; 0 = fastest
 local TOLERANCES = { 0, 5, 10, 15, 20, 25 }  -- % above the max price a purchase may still cost on average
 local ROW_HEIGHT = 24
 local BUY_BUTTON_NAME = "ProfitCraftRapidFireBuy"
@@ -45,7 +45,7 @@ local SORT_BY_PRICE = { { sortOrder = Enum.AuctionHouseSortOrder and Enum.Auctio
 local panel, historyPanel, popup, buyButton, statusText, startButton, idBox, keyButton, keepInput
 local intervalSlider
 local rows = {}
-local running, generation, queueIndex, lastCheck = false, 0, 0, nil
+local running, generation, lastCheck = false, 0, nil
 local listings = {}  -- itemID -> { {unit price, units of other sellers}, ... } cheapest first, from the live search
 local history = {}   -- itemID -> { {time, cheapest unit price}, ... } oldest first
 local pending        -- the purchase in progress: { itemID, quantity, expected, confirmed, token, cost }
@@ -58,9 +58,9 @@ local selectedItemID -- the item the history panel shows
 local log = {}       -- recent deals, newest first (text lines)
 local seen           -- the deal the popup shows: { itemID, at (GetTime), pressed (seconds after `at`) }
 local cheapest = {}  -- itemID -> cheapest unit price last seen (0 = none listed), for the list's "now" column
-local checked = {}   -- keys mode: itemID -> the cheapest price its last item search was sent for
-local keysSent       -- keys mode: GetTime() when the list search in flight was sent
-local keysRound      -- keys mode: seconds the last list search took to answer
+local checked = {}   -- itemID -> the cheapest price its last item search was sent for
+local keysSent       -- GetTime() when the list search in flight was sent
+local keysRound      -- seconds the last list search took to answer
 
 local function Data() return PC.db.rapidFire end
 
@@ -87,6 +87,7 @@ local function ItemName(itemID)
 end
 
 local function DurationText(seconds)
+  if seconds == 0 then return "Fastest" end
   if seconds >= 60 then return (seconds / 60) .. " m" end
   return string.format("%g s", math.floor(seconds * 10 + 0.5) / 10)
 end
@@ -118,17 +119,6 @@ function Rapid:GetDeal(itemID)
     if take < available then break end
   end
   return quantity, total
-end
-
--- Seconds between each item's checks: the chosen interval, but at least MIN_SPACING per active item.
-function Rapid:GetEffectiveInterval(count)
-  return math.max(Data().interval, (count or #ActiveItems()) * MIN_SPACING)
-end
-
--- Seconds between two searches.
-function Rapid:GetSpacing(count)
-  count = math.max(count or #ActiveItems(), 1)
-  return self:GetEffectiveInterval(count) / count
 end
 
 local function Search(itemID)
@@ -367,7 +357,14 @@ local function Buy()
   if lastRequest and lastRequest.itemID == itemID and lastRequest.version == (listingsVersion[itemID] or 0) then return end
   local quantity, total = Rapid:GetDeal(itemID)
   if quantity == 0 then return end
-  C_AuctionHouse.StartCommoditiesPurchase(itemID, quantity)  -- two arguments, as Auctionator calls it
+  if Data().sendPrice then
+    -- The average price per unit, rounded up (to whole silver where the AH takes no copper), as Blizzard's Buy tab
+    -- passes it (AuctionHouseUtil.SanitizeAuctionHousePrice). Undocumented argument: experimental.
+    local step = C_AuctionHouse.SupportsCopperValues and not C_AuctionHouse.SupportsCopperValues() and 100 or 1
+    C_AuctionHouse.StartCommoditiesPurchase(itemID, quantity, math.ceil(total / quantity / step) * step)
+  else
+    C_AuctionHouse.StartCommoditiesPurchase(itemID, quantity)  -- two arguments, as Auctionator calls it
+  end
   lastRequest = { itemID = itemID, version = listingsVersion[itemID] or 0 }
   if seen and seen.itemID == itemID and not seen.pressed then seen.pressed = GetTime() - seen.at end
   local token = {}
@@ -450,17 +447,16 @@ end
 local function UpdateStatus()
   if not statusText then return end
   local active = #ActiveItems()
-  if running and Data().keysMode then
-    statusText:SetText(string.format("Keys mode: %d items, %s. %s buys.", active,
-      keysRound and string.format("each round %.2f s", keysRound) or "waiting for the first answer",
-      GetBindingText(Data().key)))
-    startButton:SetText("Stop")
-  elseif running then
-    local effective = Rapid:GetEffectiveInterval(active)
-    local limited = effective > Data().interval and (" (min " .. DurationText(effective) .. " for " .. active .. " items)")
-      or ""
-    statusText:SetText(string.format("RapidFire: %d items, each every %s%s. %s buys.", active, DurationText(effective),
-      limited, GetBindingText(Data().key)))
+  if running then
+    -- How often the items are really checked: the slider's pause, or the AH's answer time if that is longer.
+    local pace = "waiting for the first answer"
+    if keysRound then
+      pace = string.format("checked every %.2f s", keysRound)
+      if Data().interval > keysRound then
+        pace = string.format("checked every %s (answers in %.2f s)", DurationText(Data().interval), keysRound)
+      end
+    end
+    statusText:SetText(string.format("RapidFire: %d items, %s. %s buys.", active, pace, GetBindingText(Data().key)))
     startButton:SetText("Stop")
   else
     statusText:SetText("Stopped.")
@@ -486,21 +482,13 @@ local function Tick(myGeneration)
       Stop("nothing to watch: add an item and set its max price.")
       return
     end
-    if Data().keysMode then
-      if not pending then
-        local keys = {}
-        for i, entry in ipairs(active) do keys[i] = C_AuctionHouse.MakeItemKey(entry.itemID) end
-        C_AuctionHouse.SearchForItemKeys(keys, SORT_BY_PRICE)
-        keysSent = GetTime()
-      end
-      spacing = KEYS_TIMEOUT  -- normally the answer sends the next one sooner (ReadKeys)
-    else
-      if not pending then
-        queueIndex = queueIndex % #active + 1
-        Search(active[queueIndex].itemID)
-      end
-      spacing = Rapid:GetSpacing(#active)
+    if not pending then
+      local keys = {}
+      for i, entry in ipairs(active) do keys[i] = C_AuctionHouse.MakeItemKey(entry.itemID) end
+      C_AuctionHouse.SearchForItemKeys(keys, SORT_BY_PRICE)
+      keysSent = GetTime()
     end
+    spacing = KEYS_TIMEOUT  -- normally the answer sends the next one sooner (ReadKeys)
   end
   UpdateStatus()
   C_Timer.After(spacing, function() PC:Call("rapidfire", Tick, myGeneration) end)
@@ -513,13 +501,15 @@ function Reschedule()
   Tick(generation)
 end
 
--- Keys mode: the answer to a list search. Notes each watched item's cheapest price; the first item at or under its
--- max whose cheapest price changed since its last check gets one item search (a list row has no quantities); the
--- popup comes from that search's results. The next list search goes out at once, or MIN_SPACING later after an item
--- search. Answers to other addons' list searches arriving meanwhile are read too (the prices are just as current).
+-- The answer to a list search. Notes each watched item's cheapest price; the first item at or under its max whose
+-- cheapest price changed since its last check gets one item search (a list row has no quantities); the popup comes
+-- from that search's results. The next list search goes out at once, or when the slider's pause since the last one
+-- has passed, and at least MIN_SPACING after an item search. Answers to other addons' list searches arriving
+-- meanwhile are read too (the prices are just as current).
 local function ReadKeys(results)
-  if not (running and keysSent and Data().keysMode) then return end
-  keysRound = GetTime() - keysSent
+  if not (running and keysSent) then return end
+  local sentAt = keysSent
+  keysRound = GetTime() - sentAt
   keysSent = nil
   local found = {}
   for _, row in ipairs(results or {}) do
@@ -539,12 +529,16 @@ local function ReadKeys(results)
   end
   if Refresh then Refresh() end
   if popupItemID and not popup.flashing then return end  -- the popup's own searches run meanwhile
+  local wait = sentAt + Data().interval - GetTime()
   if hit and not pending then
     checked[hit] = cheapest[hit]
     Search(hit)
+    wait = math.max(wait, MIN_SPACING)
+  end
+  if wait > 0 then
     generation = generation + 1
     local myGeneration = generation
-    C_Timer.After(MIN_SPACING, function() PC:Call("rapidfire", Tick, myGeneration) end)
+    C_Timer.After(wait, function() PC:Call("rapidfire", Tick, myGeneration) end)
   else
     Reschedule()
   end
@@ -561,7 +555,6 @@ local function Start()
   end
   if PC.OnSale and PC.OnSale:IsRunning() then PC.OnSale:Stop("RapidFire started (only one can search at a time).") end
   running = true
-  queueIndex = 0
   keysSent, keysRound, checked = nil, nil, {}
   listings = {}  -- listings from an earlier run are out of date: no deal is offered from them
   Arm()
@@ -1058,29 +1051,21 @@ local function CreatePanel()
   sound:SetScript("OnClick", function(self) Data().sound = self:GetChecked() and true or false end)
   keyButton = CreateKeyButton(inset)
   keyButton:SetPoint("TOPLEFT", 160, y)
-  local keysMode = CreateFrame("CheckButton", nil, inset, "UICheckButtonTemplate")
-  keysMode:SetSize(22, 22)
-  keysMode:SetPoint("TOPLEFT", 300, y + 2)
-  keysMode.Text:SetText("Keys mode")
-  keysMode.Text:SetFontObject("GameFontHighlightSmall")
-  keysMode:SetChecked(Data().keysMode == true)
-  keysMode:SetScript("OnClick", function(self)
-    PC:Call("rapidfire keys mode", function()
-      Data().keysMode = self:GetChecked() and true or false
-      keysSent, keysRound, checked = nil, nil, {}
-      UpdateStatus()
-      Reschedule()  -- takes effect now
-    end)
-  end)
-  keysMode:SetScript("OnEnter", function(self)
+  local sendPrice = CreateFrame("CheckButton", nil, inset, "UICheckButtonTemplate")
+  sendPrice:SetSize(22, 22)
+  sendPrice:SetPoint("TOPLEFT", 300, y + 2)
+  sendPrice.Text:SetText("Send price")
+  sendPrice.Text:SetFontObject("GameFontHighlightSmall")
+  sendPrice:SetChecked(Data().sendPrice == true)
+  sendPrice:SetScript("OnClick", function(self) Data().sendPrice = self:GetChecked() and true or false end)
+  sendPrice:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine("Keys mode (experimental)", 1, 1, 1)
-    GameTooltip:AddLine("Checks all watched items in one request and sends the next as soon as the answer comes, as "
-      .. "Point Blank Sniper does. The interval setting doesn't apply. An item at or under your max gets one normal "
-      .. "search for its quantities, then the popup shows.", nil, nil, nil, true)
+    GameTooltip:AddLine("Send price (experimental)", 1, 1, 1)
+    GameTooltip:AddLine("When buying, also tells the Auction House the expected price per unit, as Blizzard's own Buy "
+      .. "tab does. Blizzard doesn't document this, so whether it changes anything is unknown.", nil, nil, nil, true)
     GameTooltip:Show()
   end)
-  keysMode:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  sendPrice:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
   -- The session summary sits right above the bottom line (status and Start/Stop, 8-30 px up), growing upward to
   -- two lines, clear of the popup's default place (PlacePopup).

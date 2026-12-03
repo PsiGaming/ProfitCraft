@@ -112,7 +112,7 @@ PC:RegisterEvent("ADDON_LOADED", function(name)
   local rapidFire = type(db.rapidFire) == "table" and db.rapidFire or {}
   rapidFire.items = type(rapidFire.items) == "table" and rapidFire.items or {}
   rapidFire.minBalance = rapidFire.minBalance or 5000  -- 50s on a fresh install
-  rapidFire.interval = rapidFire.interval or 5
+  rapidFire.interval = rapidFire.interval or 0  -- seconds between rounds at least; 0 = as fast as the AH answers
   if rapidFire.sound == nil then rapidFire.sound = true end
   rapidFire.key = rapidFire.key or "SPACE"
   rapidFire.tolerance = rapidFire.tolerance or 0  -- % above the max a purchase may cost on average if the price moved
