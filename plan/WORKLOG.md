@@ -4,6 +4,13 @@ What was done and when, newest first. `FEATURES.md` describes what ProfitCraft d
 
 All releases are GitHub pre-releases at github.com/PsiGaming/ProfitCraft. Version names: `0.1-alpha.0` style until `0.3-beta.0`; three numbers since 2026-11-19 (`0.3-beta.0` counts as 0.3.0). Zip names: `ProfitCraft-v<version>-forever.zip` up to `v0.2`, without the `v` from `0.3-beta.0` on.
 
+## 0.4.0-beta.18 (2026-12-03): RapidFire keys mode (experimental)
+- **Asked** (the author): whether a purchase can skip the quote ("a huge delay on the actual trade"). No: `StartCommoditiesPurchase` has no price argument and `ConfirmCommoditiesPurchase` buys at the quote (Forever API docs, Blizzard's buy dialog); Point Blank Sniper (`Source/Buy/Main.lua`) and Forever Sniper confirm on `COMMODITY_PRICE_UPDATED` exactly as RapidFire does, and TSM / ForeverForge are reported to call the purchase the same way (better-ah issue #112).
+- **Found in Point Blank Sniper** (plusmouse, MIT, downloaded at the author's request): its speed is in finding deals: `SearchForItemKeys` with up to 100 item keys per request, the next sent as soon as the answer arrives; the 100-a-minute note in the docs is only on `SendSearchQuery` / `SendSellSearchQuery`.
+- **Keys mode (experimental)** (the author asked for a toggle between the two): checkbox in the RapidFire panel, off by default; the interval slider doesn't apply in it (the author asked; no change wanted). DESIGN.md section 15.
+- **Fix, both modes:** a deal could be offered from an item's listings left over from an earlier search when another item's results came in (found by the keys-mode test); Start now drops old listings, and in keys mode a list answer above the max drops that item's.
+- Harness: 604 checks + 25 without Auctionator (`harness.beta18.lua`).
+
 ## 0.4.0-beta.17 (2026-12-01): RapidFire faster, armed buy key, recent deals, reordering
 - **Why** (the author): about 90% of RapidFire's deals were gone by the time of the press, though only 1-2 items are watched at a time. Asked whether a price feed exists: no; every AH price comes from a request (item search, browse search, full scan), checked in the Forever API docs and Blizzard's AH window code. The earlier DESIGN.md claim that the AH pushes changes to an open search was an unconfirmed inference and was corrected. Anything beyond one key press per purchase would need software outside the game (Blizzard's EULA bans bots); not considered.
 - **0.6 s pacing:** interval slider down to 0.6 s (Blizzard's documented 100 searches a minute), 0.6 s per active item at least, the popup's item every 0.6 s; each search waits for `IsThrottledMessageSystemReady` (RapidFire didn't check it before).
