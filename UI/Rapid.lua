@@ -26,7 +26,8 @@ local ADDON_NAME, PC = ...
 local Rapid = {}
 PC.Rapid = Rapid
 
-local MAX_ITEMS = 10
+local MAX_ITEMS = 30
+local VISIBLE_ROWS = 10         -- watch-list rows shown; more items scroll
 local FLASH_SECONDS = 1.5
 local MIN_SPACING = 0.6         -- seconds between two item searches at most: Blizzard's 100 searches a minute
 local THROTTLE_RETRY = 0.1      -- seconds to wait when the AH's throttle isn't ready
@@ -36,15 +37,16 @@ local RESULT_TIMEOUT = 10
 local HISTORY_SECONDS = 15 * 60
 local HISTORY_BARS = 60
 local LOG_LINES = 5
-local INTERVALS = { 0, 0.6, 1, 3, 5, 10, 30, 60, 300 }  -- seconds between rounds at least; 0 = fastest
+local INTERVALS = { 0, 0.6, 1, 3, 5, 10, 30, 60, 300 }  -- seconds between rounds at least; 0 = Turbo (as fast as the AH answers)
 local TOLERANCES = { 0, 5, 10, 15, 20, 25 }  -- % above the max price a purchase may still cost on average
 local ROW_HEIGHT = 24
 local BUY_BUTTON_NAME = "ProfitCraftRapidFireBuy"
 local SORT_BY_PRICE = { { sortOrder = Enum.AuctionHouseSortOrder and Enum.AuctionHouseSortOrder.Price or 0, reverseSort = false } }
 
 local panel, historyPanel, popup, buyButton, statusText, startButton, idBox, keyButton, keepInput
-local intervalSlider
+local intervalSlider, scrollBar, targetBox, targetText, resetButton
 local rows = {}
+local offset = 0     -- watch-list items scrolled past (row 1 shows item offset + 1)
 local running, generation, lastCheck = false, 0, nil
 local listings = {}  -- itemID -> { {unit price, units of other sellers}, ... } cheapest first, from the live search
 local history = {}   -- itemID -> { {time, cheapest unit price}, ... } oldest first
@@ -87,7 +89,7 @@ local function ItemName(itemID)
 end
 
 local function DurationText(seconds)
-  if seconds == 0 then return "Fastest" end
+  if seconds == 0 then return "Turbo" end
   if seconds >= 60 then return (seconds / 60) .. " m" end
   return string.format("%g s", math.floor(seconds * 10 + 0.5) / 10)
 end
@@ -102,17 +104,26 @@ local function Ceiling(entry)
   return entry.max or 0
 end
 
+-- Units still to buy for an item's target (entry.target, "Buy up to"; entry.bought counts RapidFire's purchases of
+-- it until reset); math.huge without a target.
+local function Remaining(entry)
+  if not entry.target then return math.huge end
+  return math.max(entry.target - (entry.bought or 0), 0)
+end
+
 -- What buying now gets: units at or under the max, cheapest first, as many as the money above the amount to keep
--- pays for. Returns quantity and total cost (0, 0 when nothing).
+-- pays for and the target still needs. Returns quantity and total cost (0, 0 when nothing).
 function Rapid:GetDeal(itemID)
   local entry, levels = Entry(itemID), listings[itemID]
   if not (entry and entry.on and levels and (entry.max or 0) > 0) then return 0, 0 end
   local budget = GetMoney() - Data().minBalance
+  local wanted = Remaining(entry)
   local quantity, total = 0, 0
   local ceiling = Ceiling(entry)
   for _, level in ipairs(levels) do
     local price, available = level[1], level[2]
     if price > ceiling then break end
+    available = math.min(available, wanted - quantity)
     local take = math.min(available, math.floor((budget - total) / price))
     if take <= 0 then break end
     quantity, total = quantity + take, total + take * price
@@ -425,6 +436,8 @@ PC:RegisterEvent("COMMODITY_PURCHASE_SUCCEEDED", function()
   if not p then return end
   pending = nil
   PC:Print(string.format("bought %d %s for %s.", p.quantity, ItemName(p.itemID), PC:FormatMoney(p.cost or p.expected)))
+  local entry = Entry(p.itemID)
+  if entry and entry.target then entry.bought = (entry.bought or 0) + p.quantity end
   Rapid:AddToSession(p.itemID, p.quantity, p.cost or p.expected)
   LogDeal("bought " .. p.quantity)
   if popupItemID == p.itemID then Flash(string.format("Bought %d for %s", p.quantity, PC:FormatMoney(p.expected))) end
@@ -520,10 +533,10 @@ local function ReadKeys(results)
     local price = found[entry.itemID] or 0
     cheapest[entry.itemID] = price
     if price > 0 then Record(entry.itemID, price) end
-    if price > 0 and price <= Ceiling(entry) then
+    if price > 0 and price <= Ceiling(entry) and Remaining(entry) > 0 then
       if not hit and checked[entry.itemID] ~= price then hit = entry.itemID end
     else
-      checked[entry.itemID] = nil  -- back above the max: the next dip is checked again
+      checked[entry.itemID] = nil  -- above the max (or target reached): the next dip is checked again
       listings[entry.itemID] = nil  -- older listings can't offer a deal any more
     end
   end
@@ -671,6 +684,7 @@ function Rapid:AddItem(itemID, vendorPrice)
   table.insert(data.items, { itemID = itemID, max = vendorPrice and vendorPrice - 1 or 0, on = true,
     vendorPrice = vendorPrice })
   selectedItemID = selectedItemID or itemID
+  offset = math.max(#data.items - VISIBLE_ROWS, 0)  -- scrolled to the end, so the new item shows
   C_Item.RequestLoadItemDataByID(itemID)
   if Refresh then Refresh() end
   return true
@@ -722,26 +736,28 @@ local function Label(parent, text, x, y, font)
   return label
 end
 
+-- Row `index` (1 to VISIBLE_ROWS) shows the watch list's item `offset + index` (the list scrolls).
 local function CreateRow(index, parent)
+  local function Item() return offset + index end
   local row = CreateFrame("Button", nil, parent)
-  row:SetSize(420, ROW_HEIGHT)
+  row:SetSize(414, ROW_HEIGHT)
   row:SetPoint("TOPLEFT", 6, -24 - (index - 1) * ROW_HEIGHT)
   row:SetScript("OnClick", function()  -- clicking a row shows its history
-    local entry = Data().items[index]
+    local entry = Data().items[Item()]
     if entry then
       selectedItemID = entry.itemID
       Refresh()
     end
   end)
-  -- Dragging a row (by its name or icon) onto another row moves its item to that place.
+  -- Dragging a row (by its name or icon) onto another shown row moves its item to that place.
   row:RegisterForDrag("LeftButton")
   row:SetScript("OnDragStart", function(self) self:SetAlpha(0.5) end)
   row:SetScript("OnDragStop", function(self)
     self:SetAlpha(1)
     local items = Data().items
     for to, other in ipairs(rows) do
-      if other:IsShown() and other:IsMouseOver() and to ~= index and items[index] and items[to] then
-        table.insert(items, to, table.remove(items, index))
+      if other:IsShown() and other:IsMouseOver() and to ~= index and items[Item()] and items[offset + to] then
+        table.insert(items, offset + to, table.remove(items, Item()))
         Refresh()
         return
       end
@@ -754,7 +770,7 @@ local function CreateRow(index, parent)
   row.check:SetSize(20, 20)
   row.check:SetPoint("LEFT")
   row.check:SetScript("OnClick", function(self)
-    local entry = Data().items[index]
+    local entry = Data().items[Item()]
     if entry then entry.on = self:GetChecked() and true or false end
     Refresh()
     Reschedule()
@@ -767,7 +783,7 @@ local function CreateRow(index, parent)
   row.name:SetJustifyH("LEFT")
   row.name:SetPoint("LEFT", 42, 0)
   row.max = MoneyInput("ProfitCraftRapidFireMax" .. index, row, function(copper)
-    local entry = Data().items[index]
+    local entry = Data().items[Item()]
     if entry then entry.max = copper end
     Refresh()
   end)
@@ -775,13 +791,13 @@ local function CreateRow(index, parent)
   row.now = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   row.now:SetSize(70, ROW_HEIGHT)
   row.now:SetJustifyH("RIGHT")
-  row.now:SetPoint("LEFT", 322, 0)
+  row.now:SetPoint("LEFT", 316, 0)
   row.remove = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
   row.remove:SetSize(20, 18)
-  row.remove:SetPoint("LEFT", 398, 0)
+  row.remove:SetPoint("LEFT", 392, 0)
   row.remove:SetText("x")
   row.remove:SetScript("OnClick", function()
-    local entry = table.remove(Data().items, index)
+    local entry = table.remove(Data().items, Item())
     if entry then
       if popupItemID == entry.itemID then HidePopup() end
       if selectedItemID == entry.itemID then selectedItemID = Data().items[1] and Data().items[1].itemID end
@@ -799,9 +815,51 @@ local function CreateHistoryPanel()
   historyPanel:SetPoint("TOPLEFT", panel, "TOPRIGHT", 2, 0)
   local inset = historyPanel.Inset
   historyPanel.itemName = Label(inset, "", 10, -8, "GameFontNormal")
+  -- "Buy up to": the selected item's target (empty = no limit), how much RapidFire has bought towards it, and Reset.
+  historyPanel.targetLabel = Label(inset, "Buy up to:", 10, -36)
+  targetBox = CreateFrame("EditBox", nil, inset, "InputBoxTemplate")
+  targetBox:SetSize(50, 20)
+  targetBox:SetPoint("LEFT", historyPanel.targetLabel, "RIGHT", 10, 0)
+  targetBox:SetAutoFocus(false)
+  targetBox:SetNumeric(true)
+  targetBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+  targetBox:SetScript("OnEscapePressed", function(self)
+    self.cancelled = true  -- Esc keeps the old target
+    self:ClearFocus()
+  end)
+  targetBox:SetScript("OnEditFocusLost", function(self)
+    PC:Call("rapidfire target", function()
+      local entry = selectedItemID and Entry(selectedItemID)
+      if entry and not self.cancelled then
+        local value = tonumber(self:GetText())
+        entry.target = value and value > 0 and value or nil
+      end
+      self.cancelled = nil
+      Refresh()
+    end)
+  end)
+  targetText = inset:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  targetText:SetPoint("LEFT", targetBox, "RIGHT", 8, 0)
+  resetButton = CreateFrame("Button", nil, inset, "UIPanelButtonTemplate")
+  resetButton:SetSize(50, 20)
+  resetButton:SetPoint("TOPRIGHT", -10, -32)
+  resetButton:SetText("Reset")
+  resetButton:SetScript("OnClick", function()
+    local entry = selectedItemID and Entry(selectedItemID)
+    if entry then entry.bought = 0 end
+    Refresh()
+  end)
+  resetButton:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("Count from 0 again", 1, 1, 1)
+    GameTooltip:AddLine("RapidFire counts what it buys of this item towards \"Buy up to\", across visits and logins, "
+      .. "until you reset it.", nil, nil, nil, true)
+    GameTooltip:Show()
+  end)
+  resetButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
   local chart = CreateFrame("Frame", nil, inset)
   chart:SetSize(270, 140)
-  chart:SetPoint("TOPLEFT", 10, -32)
+  chart:SetPoint("TOPLEFT", 10, -58)
   local background = chart:CreateTexture(nil, "BACKGROUND")
   background:SetAllPoints()
   background:SetColorTexture(0, 0, 0, 0.35)
@@ -818,22 +876,22 @@ local function CreateHistoryPanel()
   chart.maxLine:SetHeight(1)
   chart.maxLine:SetWidth(270)
   chart.maxLine:SetColorTexture(1, 0.82, 0, 0.9)
-  Label(inset, "15 min ago", 10, -176, "GameFontDisableSmall")
-  local nowLabel = Label(inset, "now", 0, -176, "GameFontDisableSmall")
+  Label(inset, "15 min ago", 10, -202, "GameFontDisableSmall")
+  local nowLabel = Label(inset, "now", 0, -202, "GameFontDisableSmall")
   nowLabel:ClearAllPoints()
   nowLabel:SetPoint("TOPRIGHT", chart, "BOTTOMRIGHT", 0, -4)
   historyPanel.chart = chart
-  historyPanel.stats = Label(inset, "", 10, -200)
+  historyPanel.stats = Label(inset, "", 10, -226)
   historyPanel.stats:SetJustifyH("LEFT")
   historyPanel.stats:SetSpacing(4)
   -- Recent deals (all items), below a separator; anchored to the bottom too, so long lines can't spill out.
   local separator = inset:CreateTexture(nil, "ARTWORK")
   separator:SetColorTexture(1, 1, 1, 0.15)
   separator:SetHeight(1)
-  separator:SetPoint("TOPLEFT", 10, -328)
-  separator:SetPoint("TOPRIGHT", -10, -328)
-  Label(inset, "RECENT DEALS", 10, -336, "GameFontNormal")
-  historyPanel.log = Label(inset, "", 10, -356)
+  separator:SetPoint("TOPLEFT", 10, -354)
+  separator:SetPoint("TOPRIGHT", -10, -354)
+  Label(inset, "RECENT DEALS", 10, -362, "GameFontNormal")
+  historyPanel.log = Label(inset, "", 10, -382)
   historyPanel.log:SetPoint("BOTTOMRIGHT", -10, 8)
   historyPanel.log:SetJustifyH("LEFT")
   historyPanel.log:SetJustifyV("TOP")
@@ -845,6 +903,21 @@ function UpdateHistoryPanel()
   historyPanel.log:SetText(#log > 0 and table.concat(log, "\n")
     or "|cff888888Each deal the popup shows adds a line: when you pressed, what happened.|r")
   local itemID = selectedItemID
+  local entry = itemID and Entry(itemID)
+  for _, element in ipairs({ historyPanel.targetLabel, targetBox, targetText, resetButton }) do
+    element:SetShown(entry ~= nil)
+  end
+  if entry then
+    if not targetBox:HasFocus() then targetBox:SetText(entry.target and tostring(entry.target) or "") end
+    if not entry.target then
+      targetText:SetText("|cff888888no limit|r")
+    elseif Remaining(entry) == 0 then
+      targetText:SetText(string.format("|cff55ff55done|r, %d of %d", entry.bought or 0, entry.target))
+    else
+      targetText:SetText(string.format("bought %d of %d", entry.bought or 0, entry.target))
+    end
+    resetButton:SetEnabled((entry.bought or 0) > 0)
+  end
   local chart = historyPanel.chart
   for _, bar in ipairs(chart.bars) do bar:Hide() end
   chart.maxLine:Hide()
@@ -891,8 +964,10 @@ end
 function Refresh()
   if not panel then return end
   local items = Data().items
-  for index = 1, MAX_ITEMS do
-    local row, entry = rows[index], items[index]
+  local hidden = math.max(#items - VISIBLE_ROWS, 0)  -- items that don't fit
+  offset = math.min(offset, hidden)
+  for index = 1, VISIBLE_ROWS do
+    local row, entry = rows[index], items[offset + index]
     row:SetShown(entry ~= nil)
     if entry then
       row.check:SetChecked(entry.on)
@@ -903,7 +978,9 @@ function Refresh()
         SetMoney(row.max, entry.max)
       end
       local now = cheapest[entry.itemID]
-      if now and now > 0 then
+      if Remaining(entry) == 0 then
+        row.now:SetText("|cff888888done|r")  -- its target is reached
+      elseif now and now > 0 then
         local cheap = now <= (entry.max or 0)
         row.now:SetText((cheap and "|cff55ff55" or "") .. PC:FormatMoney(now) .. (cheap and "|r" or ""))
       elseif now then
@@ -912,6 +989,14 @@ function Refresh()
         row.now:SetText("|cff888888-|r")
       end
     end
+  end
+  scrollBar:SetShown(hidden > 0)
+  if hidden > 0 then
+    scrollBar.syncing = true  -- setting the position fires OnScroll, which must not move the list again
+    scrollBar:SetVisibleExtentPercentage(VISIBLE_ROWS / #items)
+    scrollBar:SetPanExtentPercentage(1 / hidden)
+    scrollBar:SetScrollPercentage(offset / hidden, true)
+    scrollBar.syncing = false
   end
   keyButton:SetText("Buy key: " .. GetBindingText(Data().key))
   UpdateStatus()
@@ -929,7 +1014,7 @@ end
 local function CreateIntervalSlider(parent, y)
   Label(parent, "Check each item every", 10, y)
   local slider = CreateFrame("Frame", nil, parent, "MinimalSliderWithSteppersTemplate")
-  slider:SetWidth(240)
+  slider:SetWidth(226)  -- narrower than the tolerance slider, so the value label ("Turbo") stays inside the panel
   slider:SetPoint("TOPLEFT", 160, y + 4)
   slider:Init(IntervalPosition(), 1, #INTERVALS, #INTERVALS - 1, { [MinimalSliderWithSteppersMixin.Label.Right] =
     function(position) return DurationText(INTERVALS[math.floor(position + 0.5)]) end })
@@ -1005,9 +1090,31 @@ local function CreatePanel()
   local hint = inset:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   hint:SetPoint("TOPRIGHT", -10, -8)
   hint:SetText("max price per unit; click a row for its history, drag to move")
-  for index = 1, MAX_ITEMS do rows[index] = CreateRow(index, inset) end
+  -- More than VISIBLE_ROWS items: the list scrolls, with the mouse wheel over it (this frame, behind the rows, takes
+  -- only the wheel, so clicks still reach the rows) or Blizzard's scroll bar on its right.
+  local wheelArea = CreateFrame("Frame", nil, inset)
+  wheelArea:SetPoint("TOPLEFT", 6, -24)
+  wheelArea:SetSize(414, VISIBLE_ROWS * ROW_HEIGHT)
+  wheelArea:EnableMouseWheel(true)
+  wheelArea:SetScript("OnMouseWheel", function(_, delta)
+    offset = math.max(offset - delta, 0)  -- Refresh keeps it within the list
+    Refresh()
+  end)
+  for index = 1, VISIBLE_ROWS do rows[index] = CreateRow(index, inset) end
+  scrollBar = CreateFrame("EventFrame", nil, inset, "MinimalScrollBar")
+  scrollBar:SetPoint("TOPLEFT", rows[1], "TOPRIGHT", 2, 0)
+  scrollBar:SetPoint("BOTTOMLEFT", rows[VISIBLE_ROWS], "BOTTOMRIGHT", 2, 0)
+  scrollBar:RegisterCallback("OnScroll", function(_, percentage)
+    if scrollBar.syncing then return end
+    local hidden = math.max(#Data().items - VISIBLE_ROWS, 0)
+    local new = math.floor(percentage * hidden + 0.5)
+    if new ~= offset then
+      offset = new
+      Refresh()
+    end
+  end, panel)
 
-  local y = -30 - MAX_ITEMS * ROW_HEIGHT  -- below the rows
+  local y = -30 - VISIBLE_ROWS * ROW_HEIGHT  -- below the rows
   local addLabel = Label(inset, "Add item ID:", 10, y - 4)
   idBox = CreateFrame("EditBox", nil, inset, "InputBoxTemplate")
   idBox:SetSize(70, 20)

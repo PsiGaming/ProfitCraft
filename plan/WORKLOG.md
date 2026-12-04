@@ -4,6 +4,13 @@ What was done and when, newest first. `FEATURES.md` describes what ProfitCraft d
 
 All releases are GitHub pre-releases at github.com/PsiGaming/ProfitCraft. Version names: `0.1-alpha.0` style until `0.3-beta.0`; three numbers since 2026-11-19 (`0.3-beta.0` counts as 0.3.0). Zip names: `ProfitCraft-v<version>-forever.zip` up to `v0.2`, without the `v` from `0.3-beta.0` on.
 
+## 0.4.1 (2026-12-04): RapidFire Buy up to, 30 items with scrolling, "Turbo"
+- **Buy up to** (the author: "I only want 400 leather", when 1000 show up at 25g): a target per item in the history panel, RapidFire's purchases counted towards it (saved, Reset), never more bought than still wanted. Purchases rather than bags, because AH purchases arrive by mail.
+- **Up to 30 watch-list items** (the author asked for a scroll bar): 10 rows shown, mouse wheel and Blizzard's `MinimalScrollBar`; the cap of 30 is our choice (one list search could carry far more).
+- **"Turbo"** instead of "Fastest" on the slider's first step (the author: the word ran off the panel's edge); that slider 14 px narrower, the window unchanged.
+- Open from 0.4.0: whether ProfitCraft reads the whole full scan. The author saw ProfitCraft's scan finish "WAY before" Crafter's Journal's; Crafter's Journal's code says the data arrives in batches and the event comes with the first (it waits until the count is steady for 4 s), while ProfitCraft and Auctionator read at the first event. Waiting for the author's numbers ("scan read: N listings" vs `/run print(C_AuctionHouse.GetNumReplicateItems())` after the scan).
+- Harness: 619 checks + 25 without Auctionator (`harness.0.4.1.lua`).
+
 ## 0.4.0 (2026-12-03): end of the 0.4.0 betas; RapidFire searches in rounds, Send price, scan percentage
 - **0.4.0 final** (the author: "ready to drop the Beta label for 0.4.0"; no more `-beta` until work on 0.5 starts). Everything from the 0.4.0 betas (Opportunities with the Vendor page and Quick scan, RapidFire's buy safety and speed, the usual price everywhere, the History companion, AH keys by game mode, the Full scan button) is in it; still a GitHub pre-release (every release is).
 - **RapidFire's list searches always on** (the author: keys mode "seems to work quite well", rounds of about 0.15 s, the same for 3 and 4 items): the Keys mode checkbox and the one-item-at-a-time mode are gone. The interval slider stays as a slow-down (the author's choice) with a new first step "Fastest" (0 s), the default on fresh installs; existing installs keep their saved value, which now applies again (keys mode ignored it).
