@@ -876,6 +876,13 @@ local function CreateHistoryPanel()
   chart.maxLine:SetHeight(1)
   chart.maxLine:SetWidth(270)
   chart.maxLine:SetColorTexture(1, 0.82, 0, 0.9)
+  -- The price scale: the price at the chart's top, middle and bottom bar heights, inside its left edge (drawn above
+  -- the bars; the font's shadow keeps them readable over a bar).
+  chart.scale = {}
+  for i = 1, 3 do
+    chart.scale[i] = chart:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    chart.scale[i]:Hide()
+  end
   Label(inset, "15 min ago", 10, -202, "GameFontDisableSmall")
   local nowLabel = Label(inset, "now", 0, -202, "GameFontDisableSmall")
   nowLabel:ClearAllPoints()
@@ -920,6 +927,7 @@ function UpdateHistoryPanel()
   end
   local chart = historyPanel.chart
   for _, bar in ipairs(chart.bars) do bar:Hide() end
+  for _, label in ipairs(chart.scale) do label:Hide() end
   chart.maxLine:Hide()
   if not itemID then
     historyPanel.itemName:SetText("No item selected")
@@ -948,6 +956,13 @@ function UpdateHistoryPanel()
     chart.maxLine:ClearAllPoints()
     chart.maxLine:SetPoint("BOTTOMLEFT", 0, Height(max))
     chart.maxLine:Show()
+  end
+  for i, price in ipairs({ high, math.floor((low + high) / 2 + 0.5), low }) do
+    local label = chart.scale[i]
+    label:SetText(PC:FormatMoney(price))
+    label:ClearAllPoints()
+    label:SetPoint("LEFT", chart, "BOTTOMLEFT", 3, Height(price))
+    label:Show()
   end
   local arrow = stats.trend == "up" and "|cffff5555rising|r" or (stats.trend == "down" and "|cff55ff55falling|r" or "steady")
   historyPanel.stats:SetText(table.concat({
